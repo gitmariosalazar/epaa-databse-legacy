@@ -12,13 +12,11 @@ import {
   LegacyNovelty,
   validateFields,
 } from '../../../../shared/validators/fields.validators';
-import { statusCode } from '../../../../settings/environments/status-code';
 import { MONTHS } from '../../../../shared/consts/months';
 import { FindCurrentReadingParams } from '../../domain/schemas/dto/request/find-current-reading.paramss';
 import { UpdateReadingRequest } from '../../domain/schemas/dto/request/update.reading.request';
 import { ReadingNotFoundException } from '../../domain/exceptions/reading-not-found.exception';
-import { RpcException } from '@nestjs/microservices';
-import { Logger } from 'winston';
+import { ValidationDomainException } from '../../../../shared/domain/exceptions/validation-domain.exception';
 import { DisabledConnectionRequest } from '../../domain/schemas/dto/request/disabled-connection';
 
 @Injectable()
@@ -52,7 +50,9 @@ export class ReadingService implements InterfaceReadingUseCase {
         requiredFields,
       );
       if (missingFieldsMessages.length > 0) {
-        throw new Error(JSON.stringify(missingFieldsMessages));
+        throw new ValidationDomainException(
+          JSON.stringify(missingFieldsMessages),
+        );
       }
 
       const changeNovelty: LegacyNovelty = this.changeNovelty(
@@ -138,7 +138,9 @@ export class ReadingService implements InterfaceReadingUseCase {
         validateParameters,
       );
       if (missingParametersMessages.length > 0) {
-        throw new Error(JSON.stringify(missingParametersMessages));
+        throw new ValidationDomainException(
+          JSON.stringify(missingParametersMessages),
+        );
       }
 
       const result = await this.readingsRepository.findCurrentReading(params);
@@ -156,7 +158,6 @@ export class ReadingService implements InterfaceReadingUseCase {
     request: UpdateReadingRequest,
   ): Promise<ReadingResponse> {
     try {
-      //console.log('Received updateCurrentReading request in Service:', request);
       const requiredFieldsToUpdate: string[] = [
         'currentReading',
         'novelty',
@@ -168,7 +169,9 @@ export class ReadingService implements InterfaceReadingUseCase {
         requiredFieldsToUpdate,
       );
       if (missingFieldsMessages.length > 0) {
-        throw new Error(JSON.stringify(missingFieldsMessages));
+        throw new ValidationDomainException(
+          JSON.stringify(missingFieldsMessages),
+        );
       }
 
       const requiredParamsToFind: string[] = [
@@ -184,14 +187,23 @@ export class ReadingService implements InterfaceReadingUseCase {
         requiredParamsToFind,
       );
       if (missingParamsMessages.length > 0) {
-        throw new Error(JSON.stringify(missingParamsMessages));
+        throw new ValidationDomainException(
+          JSON.stringify(missingParamsMessages),
+        );
       }
 
       const existingReading =
         await this.readingsRepository.findCurrentReading(params);
 
       if (!existingReading) {
-        throw new ReadingNotFoundException('Reading to update not found');
+        console.log(
+          'Received updateCurrentReading request in Service:',
+          request,
+        );
+        console.log('Received params in Service:', params);
+        throw new ReadingNotFoundException(
+          'Reading to update not found [' + JSON.stringify(params) + ']',
+        );
       }
       /*
       if (
@@ -263,7 +275,9 @@ export class ReadingService implements InterfaceReadingUseCase {
         requiredFieldsToUpdate,
       );
       if (missingFieldsMessages.length > 0) {
-        throw new Error(JSON.stringify(missingFieldsMessages));
+        throw new ValidationDomainException(
+          JSON.stringify(missingFieldsMessages),
+        );
       }
 
       const requiredParamsToFind: string[] = [
@@ -279,14 +293,18 @@ export class ReadingService implements InterfaceReadingUseCase {
         requiredParamsToFind,
       );
       if (missingParamsMessages.length > 0) {
-        throw new Error(JSON.stringify(missingParamsMessages));
+        throw new ValidationDomainException(
+          JSON.stringify(missingParamsMessages),
+        );
       }
 
       const existingReading =
         await this.readingsRepository.findCurrentReading(params);
 
       if (!existingReading) {
-        throw new ReadingNotFoundException('Reading to update not found');
+        throw new ReadingNotFoundException(
+          'Reading to update not found [' + JSON.stringify(params) + ']',
+        );
       }
       /*
       if (

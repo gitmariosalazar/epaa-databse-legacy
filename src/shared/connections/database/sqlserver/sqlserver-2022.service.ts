@@ -69,11 +69,13 @@ export class MSSQLClientWrapper implements IDatabaseClient {
 export class DatabaseServiceSQLServer2022 extends DatabaseAbstract {
   private pool: ConnectionPool;
   private isConnected: boolean = false;
+  private connectPromise: Promise<void> | null = null;
   private readonly requestTimeoutMs = 120000;
+  private readonly poolConfig: config;
 
   constructor() {
     super();
-    const poolConfig: config = {
+    this.poolConfig = {
       user: environments.DATABASE_USER,
       password: environments.DATABASE_PASSWORD,
       server: environments.DATABASE_HOST,
@@ -86,64 +88,102 @@ export class DatabaseServiceSQLServer2022 extends DatabaseAbstract {
       connectionTimeout: 5000,
       requestTimeout: this.requestTimeoutMs,
     };
-    this.pool = new ConnectionPool(poolConfig);
+    this.pool = this.createPool();
+  }
+
+  private createPool(): ConnectionPool {
+    const pool = new ConnectionPool(this.poolConfig);
+    pool.on('error', (err) => {
+      console.error('❌ SQL Server 2022 Pool Error:', err?.message ?? err);
+      this.isConnected = false;
+    });
+    return pool;
+  }
+
+  private isConnectionLostError(error: any): boolean {
+    const code = String(error?.code ?? '').toUpperCase();
+    return (
+      code === 'ECONNRESET' ||
+      code === 'ESOCKET' ||
+      code === 'ECONNCLOSED' ||
+      code === 'ENOTOPEN' ||
+      code === 'ETIMEOUT'
+    );
   }
 
   public async connect(): Promise<void> {
-    if (this.isConnected) return;
-    try {
-      await this.pool.connect();
-      this.isConnected = true;
-      console.log('🛢️ Connected to SQL Server 2022');
-    } catch (error) {
-      console.error(
-        '❌ SQL Server 2022 Connection Failed (Non-fatal at startup):',
-        error.message,
-      );
-      this.isConnected = false;
+    if (this.isConnected && this.pool.connected) return;
+    if (this.connectPromise) {
+      return this.connectPromise;
+    }
+
+    this.connectPromise = (async () => {
+      try {
+        if (!this.pool.connected) {
+          this.pool = this.createPool();
+        }
+        await this.pool.connect();
+        this.isConnected = true;
+        console.log('🛢️ Connected to SQL Server 2022');
+      } catch (error) {
+        console.error(
+          '❌ SQL Server 2022 Connection Failed (Non-fatal at startup):',
+          error?.message ?? error,
+        );
+        this.isConnected = false;
+      } finally {
+        this.connectPromise = null;
+      }
+    })();
+
+    return this.connectPromise;
+  }
+
+  private async ensureConnected(): Promise<void> {
+    if (!this.isConnected || !this.pool.connected) {
+      await this.connect();
+      if (!this.isConnected || !this.pool.connected) {
+        throw new RpcException({
+          statusCode: statusCode.SERVICE_UNAVAILABLE,
+          message: 'SQL Server 2022 is down',
+        });
+      }
     }
   }
 
   public async query<T>(sql: string, params: any[] = []): Promise<T[]> {
-    if (!this.isConnected) {
-      await this.connect();
-      if (!this.isConnected)
-        throw new RpcException({
-          statusCode: statusCode.INTERNAL_SERVER_ERROR,
-          message: 'SQL Server 2022 is down',
-        });
+    await this.ensureConnected();
+    try {
+      const client = new MSSQLClientWrapper(this.pool);
+      return await client.query<T>(sql, params);
+    } catch (error) {
+      if (this.isConnectionLostError(error)) {
+        this.isConnected = false;
+      }
+      throw error;
     }
-    const client = new MSSQLClientWrapper(this.pool);
-    return await client.query<T>(sql, params);
   }
 
   public async execute(
     sql: string,
     params: any[] = [],
   ): Promise<MutationResponse> {
-    if (!this.isConnected) {
-      await this.connect();
-      if (!this.isConnected)
-        throw new RpcException({
-          statusCode: statusCode.INTERNAL_SERVER_ERROR,
-          message: 'SQL Server 2022 is down',
-        });
+    await this.ensureConnected();
+    try {
+      const client = new MSSQLClientWrapper(this.pool);
+      return await client.execute(sql, params);
+    } catch (error) {
+      if (this.isConnectionLostError(error)) {
+        this.isConnected = false;
+      }
+      throw error;
     }
-    const client = new MSSQLClientWrapper(this.pool);
-    return await client.execute(sql, params);
   }
 
   public async transaction<T>(
     operations: (client: IDatabaseClient) => Promise<T>,
   ): Promise<T> {
-    if (!this.isConnected) {
-      await this.connect();
-      if (!this.isConnected)
-        throw new RpcException({
-          statusCode: statusCode.INTERNAL_SERVER_ERROR,
-          message: 'SQL Server 2022 is down',
-        });
-    }
+    await this.ensureConnected();
     const transaction = new Transaction(this.pool);
     try {
       await transaction.begin();
@@ -152,28 +192,24 @@ export class DatabaseServiceSQLServer2022 extends DatabaseAbstract {
       await transaction.commit();
       return result;
     } catch (error) {
-      await transaction.rollback();
+      await transaction.rollback().catch(() => {});
+      if (this.isConnectionLostError(error)) {
+        this.isConnected = false;
+      }
       throw new RpcException({
         statusCode: statusCode.INTERNAL_SERVER_ERROR,
-        message: error.message,
+        message: error?.message ?? 'Transaction failed',
       });
     }
   }
 
   public async getClient(): Promise<IDatabaseClient> {
-    if (!this.isConnected) {
-      await this.connect();
-      if (!this.isConnected)
-        throw new RpcException({
-          statusCode: statusCode.INTERNAL_SERVER_ERROR,
-          message: 'SQL Server 2022 is down',
-        });
-    }
+    await this.ensureConnected();
     return new MSSQLClientWrapper(this.pool);
   }
 
   public async close(): Promise<void> {
-    await this.pool.close();
+    await this.pool.close().catch(() => {});
     this.isConnected = false;
   }
 }
