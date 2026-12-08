@@ -231,6 +231,35 @@ describe('TankAnalytics Module (Clean Architecture & SOLID)', () => {
       expect(model.overdueBalanceMonth).toBe(226);
     });
 
+    it('should safely parse SQL Server 2000 ODBC bigint and Buffer values without crashing', () => {
+      const odbcRow: TankMonthlySummarySqlRow = {
+        mes_consumo: Buffer.from(' MARZO '),
+        acometidas_leidas: BigInt(420),
+        consumo_total_m3: BigInt(8950),
+        consumo_promedio_m3: Buffer.from('21.31'),
+        consumo_maximo_m3: BigInt(185),
+        lecturas_consumo_cero: BigInt(14),
+        total_facturado_agua: '4520.50',
+        total_facturado_terceros: BigInt(310),
+        recargos_generados: 45.1,
+        total_facturado_intereses: null,
+        total_facturado_mes: Buffer.from('4888.65'),
+        monto_recaudado_mes: BigInt(4100),
+        facturas_pagadas: BigInt(365),
+        facturas_pendientes_mora: BigInt(55),
+        saldo_mora_mes: '788.65',
+      };
+
+      const model = TankMonthlySummarySqlAdapter.toModel(odbcRow);
+      expect(model.consumptionMonth).toBe('MARZO');
+      expect(model.connectionsRead).toBe(420);
+      expect(model.totalConsumptionM3).toBe(8950);
+      expect(model.averageConsumptionM3).toBe(21.31);
+      expect(model.totalBilledInterest).toBe(0);
+      expect(model.totalBilledMonth).toBe(4888.65);
+      expect(model.paidBills).toBe(365);
+    });
+
     it('should map connection detail SQL row including nullable Date fields', () => {
       const invoiceDate = new Date('2026-08-15T00:00:00.000Z');
       const row: TankConnectionDetailSqlRow = {

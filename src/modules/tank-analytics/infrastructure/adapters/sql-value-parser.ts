@@ -4,6 +4,13 @@ import {
   SqlStringValue,
 } from '../interfaces/sql/tank-monthly-summary.sql.interface';
 
+function toSafeText(value: string | number | bigint | Buffer): string {
+  if (Buffer.isBuffer(value)) {
+    return value.toString('utf8');
+  }
+  return String(value);
+}
+
 export function parseRequiredNumber(
   value: SqlNumericValue,
   fallback = 0,
@@ -14,7 +21,10 @@ export function parseRequiredNumber(
   if (typeof value === 'number') {
     return Number.isNaN(value) ? fallback : value;
   }
-  const trimmed = value.trim();
+  if (typeof value === 'bigint') {
+    return Number(value);
+  }
+  const trimmed = toSafeText(value).trim();
   if (trimmed === '') {
     return fallback;
   }
@@ -29,7 +39,10 @@ export function parseNullableNumber(value: SqlNumericValue): number | null {
   if (typeof value === 'number') {
     return Number.isNaN(value) ? null : value;
   }
-  const trimmed = value.trim();
+  if (typeof value === 'bigint') {
+    return Number(value);
+  }
+  const trimmed = toSafeText(value).trim();
   if (trimmed === '') {
     return null;
   }
@@ -44,14 +57,14 @@ export function parseTrimmedString(
   if (value === null || value === undefined) {
     return fallback;
   }
-  return value.trim();
+  return toSafeText(value).trim();
 }
 
 export function parseNullableString(value: SqlStringValue): string | null {
   if (value === null || value === undefined) {
     return null;
   }
-  const trimmed = value.trim();
+  const trimmed = toSafeText(value).trim();
   return trimmed === '' ? null : trimmed;
 }
 
@@ -62,6 +75,10 @@ export function parseNullableIsoDate(value: SqlDateValue): string | null {
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? null : value.toISOString();
   }
-  const trimmed = value.trim();
+  if (typeof value === 'number') {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  }
+  const trimmed = toSafeText(value).trim();
   return trimmed === '' ? null : trimmed;
 }

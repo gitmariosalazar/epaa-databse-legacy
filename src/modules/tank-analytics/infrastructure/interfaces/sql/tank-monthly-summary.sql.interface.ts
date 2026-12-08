@@ -1,6 +1,18 @@
-export type SqlNumericValue = string | number | null | undefined;
-export type SqlStringValue = string | null | undefined;
-export type SqlDateValue = string | Date | null | undefined;
+export type SqlNumericValue =
+  | string
+  | number
+  | bigint
+  | Buffer
+  | null
+  | undefined;
+export type SqlStringValue =
+  | string
+  | number
+  | bigint
+  | Buffer
+  | null
+  | undefined;
+export type SqlDateValue = string | Date | number | Buffer | null | undefined;
 
 export interface TankMonthlySummarySqlRow {
   readonly mes_consumo: SqlStringValue;
