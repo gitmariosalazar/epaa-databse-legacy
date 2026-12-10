@@ -6,15 +6,22 @@ import {
   DailyGroupedReport,
   DailyPaymentMethodReport,
   DateRangeParams,
+  FacilitoDailyCollectionDetail,
   FullBreakdownReport,
 } from '../../../../domain/schemas/dto/response/entry-data.response';
 import {
   DailyCollectorSummarySQLResult,
   DailyGroupedReportSQLResult,
   DailyPaymentMethodReportSQLResult,
+  FacilitoDailyCollectionDetailSqlResult,
   FullBreakdownReportSQLResult,
 } from '../../../interfaces/sql/entry-data.sql.response';
 import { SQLServerAccountingEntryDataAdapter } from '../adapters/sql-server.accounting.entry-data.adapter';
+import {
+  buildFacilitoDailyCollectionDetailByDateQuery,
+  buildFacilitoGroupedReportByDateQuery,
+  normalizeFacilitoDate,
+} from './queries/facilito-entry-data.queries';
 
 @Injectable()
 export class SQLServer2000EntryDataPersistence
@@ -205,6 +212,52 @@ export class SQLServer2000EntryDataPersistence
       );
     } catch (error) {
       console.error('Error al buscar el resumen diario de cobradores:', error);
+      throw error;
+    }
+  }
+
+  async getFacilitoGroupedReportByDate(
+    date: string,
+  ): Promise<DailyGroupedReport[]> {
+    try {
+      const compactDate = normalizeFacilitoDate(date);
+      const query = buildFacilitoGroupedReportByDateQuery(compactDate);
+      const result =
+        await this.sqlServerService.query<DailyGroupedReportSQLResult>(query);
+
+      return result.map((item) =>
+        SQLServerAccountingEntryDataAdapter.toDomainDailyGroupedReport(item),
+      );
+    } catch (error) {
+      console.error(
+        'Error al buscar el reporte agrupado diario de Facilito:',
+        error,
+      );
+      throw error;
+    }
+  }
+
+  async getFacilitoDailyCollectionDetailByDate(
+    date: string,
+  ): Promise<FacilitoDailyCollectionDetail[]> {
+    try {
+      const compactDate = normalizeFacilitoDate(date);
+      const query = buildFacilitoDailyCollectionDetailByDateQuery(compactDate);
+      const result =
+        await this.sqlServerService.query<FacilitoDailyCollectionDetailSqlResult>(
+          query,
+        );
+
+      return result.map((item) =>
+        SQLServerAccountingEntryDataAdapter.toDomainFacilitoDailyCollectionDetail(
+          item,
+        ),
+      );
+    } catch (error) {
+      console.error(
+        'Error al buscar el detalle diario de recaudación de Facilito:',
+        error,
+      );
       throw error;
     }
   }

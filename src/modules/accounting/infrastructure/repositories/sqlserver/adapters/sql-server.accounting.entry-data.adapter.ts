@@ -8,8 +8,10 @@ import {
   DailyCollectorSummarySQLResult,
   DailyGroupedReportSQLResult,
   DailyPaymentMethodReportSQLResult,
+  FacilitoDailyCollectionDetailSqlResult,
   FullBreakdownReportSQLResult,
 } from '../../../interfaces/sql/entry-data.sql.response';
+import { FacilitoDailyCollectionDetail } from '../../../../domain/schemas/dto/response/entry-data.response';
 
 export class SQLServerAccountingEntryDataAdapter {
   static toDomainDailyGroupedReport(
@@ -25,10 +27,44 @@ export class SQLServerAccountingEntryDataAdapter {
       titleValue: data.title_value,
       thirdPartyValue: data.third_party_value,
       surchargeValue: data.surcharge_value,
+      ...(data.interest_value !== undefined
+        ? { interestValue: data.interest_value }
+        : {}),
       trashRateValue: data.trash_rate_value,
       discountTrashRateValue: data.discount_trash_rate_value,
       totalValue: data.total_value,
       recordCount: data.record_count,
+      detailValue: data.detail_value,
+      validate: data.validate,
+      difference: data.difference,
+    };
+  }
+
+  static toDomainFacilitoDailyCollectionDetail(
+    data: FacilitoDailyCollectionDetailSqlResult,
+  ): FacilitoDailyCollectionDetail {
+    return {
+      day: data.day,
+      date: data.date,
+      paymentDatetime: data.payment_datetime,
+      incomeCode: data.income_code,
+      clientId: data.client_id,
+      clientName: data.client_name,
+      cadastralKey: data.cadastral_key,
+      collector: data.collector,
+      titleCode: data.title_code,
+      titleNumber: data.title_number,
+      invoiceSeries: data.invoice_series,
+      invoiceNumber: data.invoice_number,
+      paymentMethod: data.payment_method,
+      status: data.status,
+      titleValue: data.title_value,
+      thirdPartyValue: data.third_party_value,
+      surchargeValue: data.surcharge_value,
+      interestValue: data.interest_value,
+      trashRateValue: data.trash_rate_value,
+      discountTrashRateValue: data.discount_trash_rate_value,
+      totalValue: data.total_value,
       detailValue: data.detail_value,
       validate: data.validate,
       difference: data.difference,

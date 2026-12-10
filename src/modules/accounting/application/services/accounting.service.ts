@@ -28,6 +28,7 @@ import {
   DailyGroupedReport,
   DailyPaymentMethodReport,
   DateRangeParams,
+  FacilitoDailyCollectionDetail,
   FullBreakdownReport,
 } from '../../domain/schemas/dto/response/entry-data.response';
 import { RpcException } from '@nestjs/microservices';
@@ -140,6 +141,38 @@ export class AccountingService
     try {
       const result =
         await this.entryDataRepository.getDailyGroupedReport(params);
+      if (!result || result.length === 0) {
+        return [];
+      }
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getFacilitoGroupedReportByDate(
+    date: string,
+  ): Promise<DailyGroupedReport[]> {
+    try {
+      const result =
+        await this.entryDataRepository.getFacilitoGroupedReportByDate(date);
+      if (!result || result.length === 0) {
+        return [];
+      }
+      return result;
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  async getFacilitoDailyCollectionDetailByDate(
+    date: string,
+  ): Promise<FacilitoDailyCollectionDetail[]> {
+    try {
+      const result =
+        await this.entryDataRepository.getFacilitoDailyCollectionDetailByDate(
+          date,
+        );
       if (!result || result.length === 0) {
         return [];
       }

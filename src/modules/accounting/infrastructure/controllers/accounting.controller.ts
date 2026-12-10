@@ -76,6 +76,26 @@ export class AccountingController {
     return this.accountingService.getDailyGroupedReport(params);
   }
 
+  @Get('get-facilito-grouped-report-by-date')
+  @MessagePattern('epaa-legacy.accounting.get-facilito-grouped-report-by-date')
+  getFacilitoGroupedReportByDate(
+    @Payload() payload: string | { date?: string },
+  ) {
+    const date = typeof payload === 'string' ? payload : (payload?.date ?? '');
+    return this.accountingService.getFacilitoGroupedReportByDate(date);
+  }
+
+  @Get('get-facilito-daily-collection-detail-by-date')
+  @MessagePattern(
+    'epaa-legacy.accounting.get-facilito-daily-collection-detail-by-date',
+  )
+  getFacilitoDailyCollectionDetailByDate(
+    @Payload() payload: string | { date?: string },
+  ) {
+    const date = typeof payload === 'string' ? payload : (payload?.date ?? '');
+    return this.accountingService.getFacilitoDailyCollectionDetailByDate(date);
+  }
+
   @Get('get-daily-collector-summary')
   @MessagePattern('epaa-legacy.accounting.get-daily-collector-summary')
   getDailyCollectorSummary(
