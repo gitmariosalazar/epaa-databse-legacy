@@ -1,3 +1,6 @@
+const escapeSqlLiteral = (value: string): string =>
+  String(value ?? '').trim().replace(/'/g, "''");
+
 export const Queries = {
   findAllPaymentByDateAndOrderValue: (paymentDate: string, orderValue: number) => /*sql*/`
         SET NOCOUNT ON;
@@ -1397,10 +1400,68 @@ export const Queries = {
         END
 `,
   verifyReadingExists: (searchValue: string) => /*sql*/`
-        SELECT TOP 1 1
-        FROM AP_LECTURAS
-        WHERE ClaveCatastral = '${String(searchValue.trim())}'
-           OR card_id = '${String(searchValue.trim())}'
+        SET NOCOUNT ON;
+        DECLARE @searchParam VARCHAR(50);
+        SET @searchParam = '${escapeSqlLiteral(searchValue)}';
+        DECLARE @sectorParam INT;
+        DECLARE @cuentaParam INT;
+
+        IF CHARINDEX('-', @searchParam) = 0
+        BEGIN
+            SELECT
+                CASE
+                    WHEN EXISTS (
+                        SELECT 1
+                        FROM Datos_ingreso di WITH (NOLOCK)
+                        INNER JOIN AP_ACOMETIDAS a WITH (NOLOCK)
+                            ON a.Sector =
+                                CASE
+                                    WHEN CHARINDEX('-', di.ClaveCatastral) > 1
+                                        AND ISNUMERIC(LEFT(di.ClaveCatastral, CHARINDEX('-', di.ClaveCatastral) - 1)) = 1
+                                        AND LEN(LEFT(di.ClaveCatastral, CHARINDEX('-', di.ClaveCatastral) - 1)) <= 2
+                                    THEN CONVERT(INT, LEFT(di.ClaveCatastral, CHARINDEX('-', di.ClaveCatastral) - 1))
+                                    ELSE -1
+                                END
+                            AND a.Cuenta =
+                                CASE
+                                    WHEN CHARINDEX('-', di.ClaveCatastral) > 1
+                                        AND ISNUMERIC(SUBSTRING(di.ClaveCatastral, CHARINDEX('-', di.ClaveCatastral) + 1, 30)) = 1
+                                    THEN CONVERT(INT, SUBSTRING(di.ClaveCatastral, CHARINDEX('-', di.ClaveCatastral) + 1, 30))
+                                    ELSE -1
+                                END
+                        WHERE di.CodCliente_Ingreso = @searchParam
+                    ) THEN 1 ELSE 0
+                END AS hasConnection;
+        END
+        ELSE
+        BEGIN
+            SET @sectorParam = CASE
+                WHEN CHARINDEX('-', @searchParam) > 1
+                    AND ISNUMERIC(LEFT(@searchParam, CHARINDEX('-', @searchParam) - 1)) = 1
+                    AND LEN(LEFT(@searchParam, CHARINDEX('-', @searchParam) - 1)) <= 2
+                THEN CONVERT(INT, LEFT(@searchParam, CHARINDEX('-', @searchParam) - 1))
+                ELSE -1
+            END;
+
+            SET @cuentaParam = CASE
+                WHEN CHARINDEX('-', @searchParam) > 1
+                    AND ISNUMERIC(SUBSTRING(@searchParam, CHARINDEX('-', @searchParam) + 1, 30)) = 1
+                THEN CONVERT(INT, SUBSTRING(@searchParam, CHARINDEX('-', @searchParam) + 1, 30))
+                ELSE -1
+            END;
+
+            SELECT
+                CASE
+                    WHEN EXISTS (
+                        SELECT 1
+                        FROM Datos_ingreso di WITH (NOLOCK)
+                        INNER JOIN AP_ACOMETIDAS a WITH (NOLOCK)
+                            ON a.Sector = @sectorParam
+                            AND a.Cuenta = @cuentaParam
+                        WHERE di.ClaveCatastral = @searchParam
+                    ) THEN 1 ELSE 0
+                END AS hasConnection;
+        END
       `,
   findHistoryInvoicesByCadastralKeyOrCardId: (searchValue: string, initDate: string, endDate: string) => /*sql*/`
         SET NOCOUNT ON;

@@ -21,7 +21,9 @@ import {
   OverdueSummarySqlResult,
   YearlyOverdueSummarySqlResult,
   MonthlyDebtSummarySqlResult,
+  VerifyReadingExistsSqlResult,
 } from '../../../interfaces/sql/accounting.sql.response';
+import { Queries } from './queries/query';
 
 @Injectable()
 export class SQLServerAccountingPersistence implements InterfaceAccountingRepository {
@@ -638,52 +640,15 @@ export class SQLServerAccountingPersistence implements InterfaceAccountingReposi
   }
 
   async verifyReadingExists(searchValue: string): Promise<boolean> {
-    try {
-      const query = `
-        SET NOCOUNT ON;
-        DECLARE @searchParam VARCHAR(50)
-        SET @searchParam = '${String(searchValue.trim())}'
+    if (!searchValue || !searchValue.trim()) {
+      return false;
+    }
 
-        SELECT 
-            CASE 
-                WHEN EXISTS (
-                    SELECT 1
-                    FROM Datos_ingreso di
-                    INNER JOIN AP_ACOMETIDAS a
-                        ON a.Sector = 
-                            CASE 
-                                WHEN CHARINDEX('-', di.ClaveCatastral) > 1 
-                                    AND ISNUMERIC(LEFT(di.ClaveCatastral, CHARINDEX('-', di.ClaveCatastral)-1)) = 1
-                                    AND LEN(LEFT(di.ClaveCatastral, CHARINDEX('-', di.ClaveCatastral)-1)) <= 2
-                                THEN CONVERT(INT, LEFT(di.ClaveCatastral, CHARINDEX('-', di.ClaveCatastral)-1))
-                                ELSE -1
-                            END
-                        AND a.Cuenta = 
-                            CASE 
-                                WHEN CHARINDEX('-', di.ClaveCatastral) > 1 
-                                    AND ISNUMERIC(SUBSTRING(di.ClaveCatastral, CHARINDEX('-', di.ClaveCatastral)+1, 30)) = 1
-                                THEN CONVERT(INT, SUBSTRING(di.ClaveCatastral, CHARINDEX('-', di.ClaveCatastral)+1, 30))
-                                ELSE -1
-                            END
-                    WHERE 
-                        (
-                            (CHARINDEX('-', @searchParam) = 0 AND di.CodCliente_Ingreso = @searchParam)
-                            OR
-                            (CHARINDEX('-', @searchParam) > 0 AND di.ClaveCatastral = @searchParam)
-                        )
-                ) THEN 1 ELSE 0 
-            END AS hasConnection;
-      `;
-      const queryParams: any[] = [
-        {
-          name: 'searchValue',
-          value: searchValue.trim(),
-        },
-      ];
-      const result = await this.sqlServerService.query<{
-        hasConnection: number;
-      }>(query, queryParams);
-      return result.length > 0 && result[0].hasConnection === 1;
+    try {
+      const query = Queries.verifyReadingExists(searchValue);
+      const result =
+        await this.sqlServerService.query<VerifyReadingExistsSqlResult>(query);
+      return result.length > 0 && Number(result[0].hasConnection) === 1;
     } catch (error) {
       console.error('Error al verificar si existe la lectura:', error);
       throw error;

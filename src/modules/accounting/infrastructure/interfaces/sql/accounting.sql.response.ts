@@ -187,3 +187,7 @@ export interface PendingReadingSQLResult {
   adjusted_total: number;
   due_date_status: string;
 }
+
+export interface VerifyReadingExistsSqlResult {
+  hasConnection: number | string;
+}

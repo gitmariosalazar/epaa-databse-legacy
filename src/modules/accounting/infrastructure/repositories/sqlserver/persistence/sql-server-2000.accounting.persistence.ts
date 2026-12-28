@@ -18,6 +18,7 @@ import {
   PaymentReadingSqlResponse,
   PaymentSqlResponse,
   PendingReadingSQLResult,
+  VerifyReadingExistsSqlResult,
   YearlyOverdueSummarySqlResult,
 } from '../../../interfaces/sql/accounting.sql.response';
 import { SQLServerAccountingAdapter } from '../adapters/sql-server.accounting.adapter';
@@ -293,15 +294,18 @@ export class SQLServer2000AccountingPersistence implements InterfaceAccountingRe
   }
 
   async verifyReadingExists(searchValue: string): Promise<boolean> {
+    if (!searchValue || !searchValue.trim()) {
+      return false;
+    }
+
     try {
       const query = Queries.verifyReadingExists(searchValue);
-      // Note: card_id might not exist in AP_LECTURAS directly, usually it's checked through ClaveCatastral
-      // But for simplicity and matching the existing logic:
-      const result = await this.sqlServerService.query(query);
-      return result.length > 0;
+      const result =
+        await this.sqlServerService.query<VerifyReadingExistsSqlResult>(query);
+      return result.length > 0 && Number(result[0].hasConnection) === 1;
     } catch (error) {
       console.error('Error al verificar existencia de lectura:', error);
-      return false;
+      throw error;
     }
   }
 

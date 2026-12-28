@@ -44,6 +44,18 @@ export class DatabaseServiceSQLServer2000 extends DatabaseAbstract {
     super();
   }
 
+  private isNonTransientSqlError(err: any): boolean {
+    if (typeof err?.sqlState === 'string' && err.sqlState.startsWith('42')) {
+      return true;
+    }
+    return (
+      Array.isArray(err?.odbcErrors) &&
+      err.odbcErrors.some(
+        (e: any) => typeof e?.state === 'string' && e.state.startsWith('42'),
+      )
+    );
+  }
+
   public async connect(): Promise<void> {
     if (DatabaseServiceSQLServer2000.pool) {
       this.isConnected = true;
@@ -112,6 +124,10 @@ export class DatabaseServiceSQLServer2000 extends DatabaseAbstract {
           await conn.query('DEALLOCATE ALL CURSORS;').catch(() => {});
         }
 
+        if (this.isNonTransientSqlError(err)) {
+          break;
+        }
+
         if (isCursorError || isCommunicationError) {
           if (DatabaseServiceSQLServer2000.pool) {
             await DatabaseServiceSQLServer2000.pool.close().catch(() => {});
@@ -178,6 +194,10 @@ export class DatabaseServiceSQLServer2000 extends DatabaseAbstract {
 
         if (conn && isCursorError) {
           await conn.query('DEALLOCATE ALL CURSORS;').catch(() => {});
+        }
+
+        if (this.isNonTransientSqlError(err)) {
+          break;
         }
 
         if (isCursorError || isCommunicationError) {
