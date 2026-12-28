@@ -58,7 +58,7 @@ async function bootstrap() {
         environments.KAFKA_TOPIC,
       ),
     },
-    { inheritAppConfig: false },
+    { inheritAppConfig: false, deferInitialization: true },
   );
 
   microservice.useGlobalFilters(new DomainRpcExceptionFilter());

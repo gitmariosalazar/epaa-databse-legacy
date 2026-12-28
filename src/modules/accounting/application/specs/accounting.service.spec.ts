@@ -1,6 +1,9 @@
 import { firstValueFrom } from 'rxjs';
-import { RpcException } from '@nestjs/microservices';
+import { Test } from '@nestjs/testing';
+import { CustomTransportStrategy, Server } from '@nestjs/microservices';
 import { AccountingService } from '../services/accounting.service';
+import { AccountingController } from '../../infrastructure/controllers/accounting.controller';
+import { UpdateDailyInterestsService } from '../services/update-daily-interests.service';
 import { InterfaceAccountingRepository } from '../../domain/contracts/accounting.interface.repository';
 import { InterfaceExternalPayrollRepository } from '../../domain/contracts/external-payroll.interface.repository';
 import { InterfaceEntryDataRepository } from '../../domain/contracts/entry-data.interface.repository';
@@ -9,6 +12,17 @@ import { InterfaceAgreementsRepository } from '../../domain/contracts/agreements
 import { AccountingConnectionNotFoundException } from '../../domain/exceptions/accounting-connection-not-found.exception';
 import { DomainRpcExceptionFilter } from '../../../../shared/errors/filters/domain-rpc-exception.filter';
 import { PendingReadingResponse } from '../../domain/schemas/dto/response/accounting.response';
+
+class InMemoryRpcServer extends Server implements CustomTransportStrategy {
+  listen(callback: () => void) {
+    callback();
+  }
+  close() {}
+  on() {}
+  unwrap<T>(): T {
+    return undefined as T;
+  }
+}
 
 describe('AccountingService.findPendingReadingsByCadastralKeyOrCardId', () => {
   let accountingRepository: jest.Mocked<InterfaceAccountingRepository>;
@@ -105,21 +119,53 @@ describe('AccountingService.findPendingReadingsByCadastralKeyOrCardId', () => {
     expect(result).toEqual([reading]);
   });
 
-  it('maps AccountingConnectionNotFoundException to a 404 RpcException via DomainRpcExceptionFilter', async () => {
+  it('maps AccountingConnectionNotFoundException to a 404 RPC error payload via DomainRpcExceptionFilter', async () => {
     const filter = new DomainRpcExceptionFilter();
     const exception = new AccountingConnectionNotFoundException('14-2934');
 
-    try {
-      await firstValueFrom(filter.catch(exception, {} as any));
-      fail('Expected RpcException to be thrown');
-    } catch (err) {
-      expect(err).toBeInstanceOf(RpcException);
-      expect((err as RpcException).getError()).toEqual({
-        statusCode: 404,
-        code: 'ACCOUNTING_CONNECTION_NOT_FOUND',
-        message:
-          'No connection or readings found for cadastral key or card ID: 14-2934',
-      });
-    }
+    await expect(
+      firstValueFrom(filter.catch(exception, {} as any)),
+    ).rejects.toEqual({
+      statusCode: 404,
+      code: 'ACCOUNTING_CONNECTION_NOT_FOUND',
+      message:
+        'No connection or readings found for cadastral key or card ID: 14-2934',
+    });
+  });
+
+  it('binds DomainRpcExceptionFilter to @MessagePattern handlers in hybrid app when deferInitialization is true', async () => {
+    accountingRepository.verifyReadingExists.mockResolvedValue(false);
+
+    const moduleRef = await Test.createTestingModule({
+      controllers: [AccountingController],
+      providers: [
+        { provide: AccountingService, useValue: service },
+        { provide: UpdateDailyInterestsService, useValue: { execute: jest.fn() } },
+      ],
+    }).compile();
+
+    const app = moduleRef.createNestApplication();
+    const strategy = new InMemoryRpcServer();
+    const microservice = app.connectMicroservice(
+      { strategy },
+      { inheritAppConfig: false, deferInitialization: true },
+    );
+    microservice.useGlobalFilters(new DomainRpcExceptionFilter());
+    await microservice.init();
+
+    const handler = strategy.getHandlerByPattern(
+      'epaa-legacy.accounting.find-pending-readings-by-cadastral-key-or-card-id',
+    );
+    expect(handler).toBeDefined();
+
+    const result$ = await handler!('14-2935', {} as any);
+    await expect(firstValueFrom(result$)).rejects.toEqual({
+      statusCode: 404,
+      code: 'ACCOUNTING_CONNECTION_NOT_FOUND',
+      message:
+        'No connection or readings found for cadastral key or card ID: 14-2935',
+    });
+
+    await app.close();
   });
 });
