@@ -31,8 +31,7 @@ import {
   FacilitoDailyCollectionDetail,
   FullBreakdownReport,
 } from '../../domain/schemas/dto/response/entry-data.response';
-import { RpcException } from '@nestjs/microservices';
-import { statusCode } from '../../../../settings/environments/status-code';
+import { AccountingConnectionNotFoundException } from '../../domain/exceptions/accounting-connection-not-found.exception';
 import { InterfaceGeneralCollectionUseCase } from '../usecases/general-collection.use-case.interface';
 import { InterfaceGeneralCollectionRepository } from '../../domain/contracts/general-collection.interface.repository';
 import {
@@ -311,21 +310,17 @@ export class AccountingService
   async findPendingReadingsByCadastralKeyOrCardId(
     searchValue: string,
   ): Promise<PendingReadingResponse[]> {
-    try {
-      const verifyiFExists =
-        await this.accountingRepository.verifyReadingExists(searchValue);
-      if (!verifyiFExists) {
-        return [];
-      }
-
-      const pendingReadings =
-        await this.accountingRepository.findPendingReadingsByCadastralKeyOrCardId(
-          searchValue,
-        );
-      return this.enrichPendingReadingsWithExternalData(pendingReadings);
-    } catch (error) {
-      throw error;
+    const connectionExists =
+      await this.accountingRepository.verifyReadingExists(searchValue);
+    if (!connectionExists) {
+      throw new AccountingConnectionNotFoundException(searchValue);
     }
+
+    const pendingReadings =
+      await this.accountingRepository.findPendingReadingsByCadastralKeyOrCardId(
+        searchValue,
+      );
+    return this.enrichPendingReadingsWithExternalData(pendingReadings);
   }
 
   async findPendingReadingsByCadastralKeyOrCardIdAll(
