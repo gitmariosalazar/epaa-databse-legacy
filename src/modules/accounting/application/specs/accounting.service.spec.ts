@@ -36,6 +36,8 @@ describe('AccountingService.findPendingReadingsByCadastralKeyOrCardId', () => {
     accountingRepository = {
       verifyReadingExists: jest.fn(),
       findPendingReadingsByCadastralKeyOrCardId: jest.fn(),
+      findPendingReadingsByCadastralKeyOrCardIdAll: jest.fn(),
+      findHistoryInvoicesByCadastralKeyOrCardId: jest.fn(),
     } as unknown as jest.Mocked<InterfaceAccountingRepository>;
 
     externalPayrollRepository = {
@@ -167,5 +169,32 @@ describe('AccountingService.findPendingReadingsByCadastralKeyOrCardId', () => {
     });
 
     await app.close();
+  });
+
+  it('throws AccountingConnectionNotFoundException in findPendingReadingsByCadastralKeyOrCardIdAll when connection does not exist', async () => {
+    accountingRepository.verifyReadingExists.mockResolvedValue(false);
+
+    await expect(
+      service.findPendingReadingsByCadastralKeyOrCardIdAll('14-2935'),
+    ).rejects.toBeInstanceOf(AccountingConnectionNotFoundException);
+
+    expect(
+      accountingRepository.findPendingReadingsByCadastralKeyOrCardIdAll,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('throws AccountingConnectionNotFoundException in findHistoryInvoicesByCadastralKeyOrCardId when connection does not exist', async () => {
+    accountingRepository.verifyReadingExists.mockResolvedValue(false);
+
+    await expect(
+      service.findHistoryInvoicesByCadastralKeyOrCardId('14-2935', {
+        startDate: '2026-01-01',
+        endDate: '2026-12-31',
+      }),
+    ).rejects.toBeInstanceOf(AccountingConnectionNotFoundException);
+
+    expect(
+      accountingRepository.findHistoryInvoicesByCadastralKeyOrCardId,
+    ).not.toHaveBeenCalled();
   });
 });

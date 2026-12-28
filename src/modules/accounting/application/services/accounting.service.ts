@@ -307,14 +307,18 @@ export class AccountingService
     }
   }
 
-  async findPendingReadingsByCadastralKeyOrCardId(
-    searchValue: string,
-  ): Promise<PendingReadingResponse[]> {
+  private async ensureConnectionExists(searchValue: string): Promise<void> {
     const connectionExists =
       await this.accountingRepository.verifyReadingExists(searchValue);
     if (!connectionExists) {
       throw new AccountingConnectionNotFoundException(searchValue);
     }
+  }
+
+  async findPendingReadingsByCadastralKeyOrCardId(
+    searchValue: string,
+  ): Promise<PendingReadingResponse[]> {
+    await this.ensureConnectionExists(searchValue);
 
     const pendingReadings =
       await this.accountingRepository.findPendingReadingsByCadastralKeyOrCardId(
@@ -326,20 +330,18 @@ export class AccountingService
   async findPendingReadingsByCadastralKeyOrCardIdAll(
     searchValue: string,
   ): Promise<PendingReadingResponse[]> {
-    try {
-      const pendingReadings =
-        await this.accountingRepository.findPendingReadingsByCadastralKeyOrCardIdAll(
-          searchValue,
-        );
+    await this.ensureConnectionExists(searchValue);
 
-      if (!pendingReadings || pendingReadings.length === 0) {
-        return [];
-      }
+    const pendingReadings =
+      await this.accountingRepository.findPendingReadingsByCadastralKeyOrCardIdAll(
+        searchValue,
+      );
 
-      return this.enrichPendingReadingsWithExternalData(pendingReadings);
-    } catch (error) {
-      throw error;
+    if (!pendingReadings || pendingReadings.length === 0) {
+      return [];
     }
+
+    return this.enrichPendingReadingsWithExternalData(pendingReadings);
   }
 
   private async enrichPendingReadingsWithExternalData(
@@ -683,13 +685,11 @@ export class AccountingService
       endDate: string;
     },
   ): Promise<PendingReadingResponse[]> {
-    try {
-      return await this.accountingRepository.findHistoryInvoicesByCadastralKeyOrCardId(
-        searchValue,
-        period,
-      );
-    } catch (error) {
-      throw error;
-    }
+    await this.ensureConnectionExists(searchValue);
+
+    return await this.accountingRepository.findHistoryInvoicesByCadastralKeyOrCardId(
+      searchValue,
+      period,
+    );
   }
 }
