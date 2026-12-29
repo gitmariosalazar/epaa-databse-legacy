@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { DatabaseAbstract } from '../../../../../../shared/connections/database/abstract/abstract.database';
 import {
   ILegacyCitizenRepository,
@@ -20,6 +20,10 @@ import { SqlLiteralHelper } from '../queries/sql-literal.helper';
 
 @Injectable()
 export class LegacyCitizenSQLServer2000Persistence implements ILegacyCitizenRepository {
+  private readonly logger = new Logger(
+    LegacyCitizenSQLServer2000Persistence.name,
+  );
+
   constructor(private readonly databaseService: DatabaseAbstract) {}
 
   public async findAll(
@@ -55,8 +59,15 @@ export class LegacyCitizenSQLServer2000Persistence implements ILegacyCitizenRepo
 
   public async create(citizen: LegacyCitizen): Promise<LegacyCitizen> {
     const sql = LegacyCitizenSQLServer2000Queries.buildInsertQuery(citizen);
-    await this.databaseService.execute(sql);
-    return (await this.findById(citizen.cedula)) ?? citizen;
+    this.logger.log(
+      `🗄️ [SQLSERVER_2000][INSERT dbo.CIUDADANO] cedula=${citizen.cedula} data=${JSON.stringify(citizen)}`,
+    );
+    const result = await this.databaseService.execute(sql);
+    const saved = (await this.findById(citizen.cedula)) ?? citizen;
+    this.logger.log(
+      `✅ [SQLSERVER_2000][INSERT dbo.CIUDADANO] cedula=${citizen.cedula} affectedRows=${result.affectedRows} saved=${JSON.stringify(saved)}`,
+    );
+    return saved;
   }
 
   public async update(
@@ -67,11 +78,21 @@ export class LegacyCitizenSQLServer2000Persistence implements ILegacyCitizenRepo
       cedula,
       patch,
     );
+    this.logger.log(
+      `🗄️ [SQLSERVER_2000][UPDATE dbo.CIUDADANO] cedula=${cedula} patch=${JSON.stringify(patch)}`,
+    );
     const result = await this.databaseService.execute(sql);
     if (result.affectedRows === 0) {
+      this.logger.warn(
+        `⚠️ [SQLSERVER_2000][UPDATE dbo.CIUDADANO] cedula=${cedula} affectedRows=0`,
+      );
       return null;
     }
-    return this.findById(cedula);
+    const saved = await this.findById(cedula);
+    this.logger.log(
+      `✅ [SQLSERVER_2000][UPDATE dbo.CIUDADANO] cedula=${cedula} affectedRows=${result.affectedRows} saved=${JSON.stringify(saved)}`,
+    );
+    return saved;
   }
 
   public async delete(cedula: string): Promise<boolean> {

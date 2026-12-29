@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { DatabaseAbstract } from '../../../../../../shared/connections/database/abstract/abstract.database';
 import type { PaginatedResult } from '../../../../domain/contracts/legacy-citizen.repository.interface';
 import { ILegacyConnectionRepository } from '../../../../domain/contracts/legacy-connection.repository.interface';
@@ -16,6 +16,10 @@ import { SqlLiteralHelper } from '../queries/sql-literal.helper';
 
 @Injectable()
 export class LegacyConnectionSQLServer2000Persistence implements ILegacyConnectionRepository {
+  private readonly logger = new Logger(
+    LegacyConnectionSQLServer2000Persistence.name,
+  );
+
   constructor(private readonly databaseService: DatabaseAbstract) {}
 
   public async findAll(
@@ -85,10 +89,16 @@ export class LegacyConnectionSQLServer2000Persistence implements ILegacyConnecti
   public async create(connection: LegacyConnection): Promise<LegacyConnection> {
     const sql =
       LegacyConnectionSQLServer2000Queries.buildInsertQuery(connection);
-    await this.databaseService.execute(sql);
-    return (
-      (await this.findByCadastralKey(connection.claveCatastral)) ?? connection
+    this.logger.log(
+      `🗄️ [SQLSERVER_2000][INSERT dbo.AP_ACOMETIDAS] clave_catastral=${connection.claveCatastral} data=${JSON.stringify(connection)}`,
     );
+    const result = await this.databaseService.execute(sql);
+    const saved =
+      (await this.findByCadastralKey(connection.claveCatastral)) ?? connection;
+    this.logger.log(
+      `✅ [SQLSERVER_2000][INSERT dbo.AP_ACOMETIDAS] clave_catastral=${connection.claveCatastral} affectedRows=${result.affectedRows} saved=${JSON.stringify(saved)}`,
+    );
+    return saved;
   }
 
   public async update(
@@ -99,11 +109,21 @@ export class LegacyConnectionSQLServer2000Persistence implements ILegacyConnecti
       claveCatastral,
       patch,
     );
+    this.logger.log(
+      `🗄️ [SQLSERVER_2000][UPDATE dbo.AP_ACOMETIDAS] clave_catastral=${claveCatastral} patch=${JSON.stringify(patch)}`,
+    );
     const result = await this.databaseService.execute(sql);
     if (result.affectedRows === 0) {
+      this.logger.warn(
+        `⚠️ [SQLSERVER_2000][UPDATE dbo.AP_ACOMETIDAS] clave_catastral=${claveCatastral} affectedRows=0`,
+      );
       return null;
     }
-    return this.findByCadastralKey(claveCatastral);
+    const saved = await this.findByCadastralKey(claveCatastral);
+    this.logger.log(
+      `✅ [SQLSERVER_2000][UPDATE dbo.AP_ACOMETIDAS] clave_catastral=${claveCatastral} affectedRows=${result.affectedRows} saved=${JSON.stringify(saved)}`,
+    );
+    return saved;
   }
 
   public async delete(claveCatastral: string): Promise<boolean> {

@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Logger,
   Param,
   Post,
   Put,
@@ -27,6 +28,10 @@ import { FindAllLegacyConnectionsUseCase } from '../../application/usecases/conn
 import { FindLegacyConnectionByKeyUseCase } from '../../application/usecases/connections/find-legacy-connection-by-key.use-case';
 import { FindLegacyConnectionsByCitizenUseCase } from '../../application/usecases/connections/find-legacy-connections-by-citizen.use-case';
 import { UpdateLegacyConnectionUseCase } from '../../application/usecases/connections/update-legacy-connection.use-case';
+import {
+  SyncLegacyConnectionRequest,
+  UpsertLegacyConnectionUseCase,
+} from '../../application/usecases/connections/upsert-legacy-connection.use-case';
 import type { UpdateLegacyConnectionPatch } from '../../domain/entities/legacy-connection.entity';
 
 export const LEGACY_CONNECTION_PATTERNS = {
@@ -36,10 +41,13 @@ export const LEGACY_CONNECTION_PATTERNS = {
   CREATE: 'epaa-legacy.connections.create',
   UPDATE: 'epaa-legacy.connections.update',
   DELETE: 'epaa-legacy.connections.delete',
+  SYNC_UPSERT: 'epaa-legacy.connections.sync-upsert',
 } as const;
 
 @Controller('legacy-connections')
 export class LegacyConnectionController {
+  private readonly logger = new Logger(LegacyConnectionController.name);
+
   constructor(
     private readonly findAllUseCase: FindAllLegacyConnectionsUseCase,
     private readonly findByKeyUseCase: FindLegacyConnectionByKeyUseCase,
@@ -47,6 +55,7 @@ export class LegacyConnectionController {
     private readonly createUseCase: CreateLegacyConnectionUseCase,
     private readonly updateUseCase: UpdateLegacyConnectionUseCase,
     private readonly deleteUseCase: DeleteLegacyConnectionUseCase,
+    private readonly upsertUseCase: UpsertLegacyConnectionUseCase,
   ) {}
 
   // ── Kafka Microservice Handlers ───────────────────────────────────────────
@@ -80,14 +89,18 @@ export class LegacyConnectionController {
   public createRpc(
     @Payload() payload: CreateLegacyConnectionRequest,
   ): Promise<LegacyConnectionResponse> {
-    return this.createUseCase.execute(payload);
+    return this.executeWithAuditLog('KAFKA', 'CREATE', payload, () =>
+      this.createUseCase.execute(payload),
+    );
   }
 
   @MessagePattern(LEGACY_CONNECTION_PATTERNS.UPDATE)
   public updateRpc(
     @Payload() payload: UpdateLegacyConnectionRequest,
   ): Promise<LegacyConnectionResponse> {
-    return this.updateUseCase.execute(payload);
+    return this.executeWithAuditLog('KAFKA', 'UPDATE', payload, () =>
+      this.updateUseCase.execute(payload),
+    );
   }
 
   @MessagePattern(LEGACY_CONNECTION_PATTERNS.DELETE)
@@ -97,6 +110,15 @@ export class LegacyConnectionController {
     const claveCatastral =
       typeof payload === 'string' ? payload : (payload?.claveCatastral ?? '');
     return this.deleteUseCase.execute(claveCatastral);
+  }
+
+  @MessagePattern(LEGACY_CONNECTION_PATTERNS.SYNC_UPSERT)
+  public syncUpsertRpc(
+    @Payload() payload: SyncLegacyConnectionRequest,
+  ): Promise<LegacyConnectionResponse> {
+    return this.executeWithAuditLog('KAFKA', 'SYNC_UPSERT', payload, () =>
+      this.upsertUseCase.execute(payload),
+    );
   }
 
   // ── Direct HTTP Handlers (internal / local testing) ───────────────────────
@@ -126,7 +148,9 @@ export class LegacyConnectionController {
   public createHttp(
     @Body() body: CreateLegacyConnectionRequest,
   ): Promise<LegacyConnectionResponse> {
-    return this.createUseCase.execute(body);
+    return this.executeWithAuditLog('HTTP', 'CREATE', body, () =>
+      this.createUseCase.execute(body),
+    );
   }
 
   @Put(':claveCatastral')
@@ -134,7 +158,12 @@ export class LegacyConnectionController {
     @Param('claveCatastral') claveCatastral: string,
     @Body() data: UpdateLegacyConnectionPatch,
   ): Promise<LegacyConnectionResponse> {
-    return this.updateUseCase.execute({ claveCatastral, data });
+    return this.executeWithAuditLog(
+      'HTTP',
+      'UPDATE',
+      { claveCatastral, data },
+      () => this.updateUseCase.execute({ claveCatastral, data }),
+    );
   }
 
   @Delete(':claveCatastral')
@@ -142,5 +171,37 @@ export class LegacyConnectionController {
     @Param('claveCatastral') claveCatastral: string,
   ): Promise<DeleteLegacyRecordResponse> {
     return this.deleteUseCase.execute(claveCatastral);
+  }
+
+  private async executeWithAuditLog<T>(
+    channel: 'KAFKA' | 'HTTP',
+    operation: 'CREATE' | 'UPDATE' | 'SYNC_UPSERT',
+    requestPayload: unknown,
+    action: () => Promise<T>,
+  ): Promise<T> {
+    const startedAt = Date.now();
+    this.logger.log(
+      `📥 [LEGACY-CONNECTION:REQ][${channel}][${operation}] received=${this.safeJson(requestPayload)}`,
+    );
+    try {
+      const response = await action();
+      this.logger.log(
+        `📤 [LEGACY-CONNECTION:RES][${channel}][${operation}] durationMs=${Date.now() - startedAt} response=${this.safeJson(response)}`,
+      );
+      return response;
+    } catch (error: unknown) {
+      this.logger.error(
+        `❌ [LEGACY-CONNECTION:ERR][${channel}][${operation}] durationMs=${Date.now() - startedAt} error=${error instanceof Error ? error.message : this.safeJson(error)} received=${this.safeJson(requestPayload)}`,
+      );
+      throw error;
+    }
+  }
+
+  private safeJson(value: unknown): string {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
   }
 }
