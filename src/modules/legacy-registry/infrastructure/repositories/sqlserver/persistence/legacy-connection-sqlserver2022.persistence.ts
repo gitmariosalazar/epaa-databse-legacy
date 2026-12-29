@@ -9,6 +9,7 @@ import {
 import { LegacyConnectionHasDependenciesException } from '../../../../domain/exceptions/legacy-registry.exceptions';
 import { LegacyConnectionFilter } from '../../../../domain/value-objects/pagination-filter.vo';
 import { LegacyConnectionSqlAdapter } from '../../../adapters/legacy-connection-sql.adapter';
+import { LegacyTableSchemaGuard } from '../../../adapters/legacy-table-schema.guard';
 import type { CountSqlRow } from '../../../interfaces/sql/legacy-citizen.sql.interface';
 import type { LegacyConnectionSqlRow } from '../../../interfaces/sql/legacy-connection.sql.interface';
 import { LegacyConnectionSQLServer2022Queries } from '../queries/legacy-connection-sqlserver2022.queries';
@@ -20,7 +21,10 @@ export class LegacyConnectionSQLServer2022Persistence implements ILegacyConnecti
     LegacyConnectionSQLServer2022Persistence.name,
   );
 
-  constructor(private readonly databaseService: DatabaseAbstract) {}
+  constructor(
+    private readonly databaseService: DatabaseAbstract,
+    private readonly schemaGuard: LegacyTableSchemaGuard,
+  ) {}
 
   public async findAll(
     filter: LegacyConnectionFilter,
@@ -100,16 +104,19 @@ export class LegacyConnectionSQLServer2022Persistence implements ILegacyConnecti
   }
 
   public async create(connection: LegacyConnection): Promise<LegacyConnection> {
+    const safeConnection =
+      await this.schemaGuard.sanitizeConnectionForInsert(connection);
     const { sql, params } =
-      LegacyConnectionSQLServer2022Queries.buildInsertQuery(connection);
+      LegacyConnectionSQLServer2022Queries.buildInsertQuery(safeConnection);
     this.logger.log(
-      `🗄️ [SQLSERVER_2022][INSERT dbo.AP_ACOMETIDAS] clave_catastral=${connection.claveCatastral} data=${JSON.stringify(connection)}`,
+      `🗄️ [SQLSERVER_2022][INSERT dbo.AP_ACOMETIDAS] clave_catastral=${safeConnection.claveCatastral} data=${JSON.stringify(safeConnection)}`,
     );
     const result = await this.databaseService.execute(sql, [...params]);
     const saved =
-      (await this.findByCadastralKey(connection.claveCatastral)) ?? connection;
+      (await this.findByCadastralKey(safeConnection.claveCatastral)) ??
+      safeConnection;
     this.logger.log(
-      `✅ [SQLSERVER_2022][INSERT dbo.AP_ACOMETIDAS] clave_catastral=${connection.claveCatastral} affectedRows=${result.affectedRows} saved=${JSON.stringify(saved)}`,
+      `✅ [SQLSERVER_2022][INSERT dbo.AP_ACOMETIDAS] clave_catastral=${safeConnection.claveCatastral} affectedRows=${result.affectedRows} saved=${JSON.stringify(saved)}`,
     );
     return saved;
   }
@@ -118,13 +125,18 @@ export class LegacyConnectionSQLServer2022Persistence implements ILegacyConnecti
     claveCatastral: string,
     patch: UpdateLegacyConnectionPatch,
   ): Promise<LegacyConnection | null> {
+    const safePatch =
+      await this.schemaGuard.sanitizeConnectionPatchForUpdate(patch);
+    if (Object.keys(safePatch).length === 0) {
+      return this.findByCadastralKey(claveCatastral);
+    }
     const { sql, params } =
       LegacyConnectionSQLServer2022Queries.buildUpdateQuery(
         claveCatastral,
-        patch,
+        safePatch,
       );
     this.logger.log(
-      `🗄️ [SQLSERVER_2022][UPDATE dbo.AP_ACOMETIDAS] clave_catastral=${claveCatastral} patch=${JSON.stringify(patch)}`,
+      `🗄️ [SQLSERVER_2022][UPDATE dbo.AP_ACOMETIDAS] clave_catastral=${claveCatastral} patch=${JSON.stringify(safePatch)}`,
     );
     const result = await this.databaseService.execute(sql, [...params]);
     if (result.affectedRows === 0) {

@@ -15,6 +15,7 @@ import { UpdateLegacyConnectionUseCase } from '../../application/usecases/connec
 import { UpsertLegacyConnectionUseCase } from '../../application/usecases/connections/upsert-legacy-connection.use-case';
 import { LEGACY_CITIZEN_REPOSITORY } from '../../domain/contracts/legacy-citizen.repository.interface';
 import { LEGACY_CONNECTION_REPOSITORY } from '../../domain/contracts/legacy-connection.repository.interface';
+import { LegacyTableSchemaGuard } from '../adapters/legacy-table-schema.guard';
 import { LegacyCitizenController } from '../controllers/legacy-citizen.controller';
 import { LegacyConnectionController } from '../controllers/legacy-connection.controller';
 import { LegacyCitizenSQLServer2000Persistence } from '../repositories/sqlserver/persistence/legacy-citizen-sqlserver2000.persistence';
@@ -41,6 +42,7 @@ const USE_CASES = [
   controllers: [LegacyCitizenController, LegacyConnectionController],
   providers: [
     ...USE_CASES,
+    LegacyTableSchemaGuard,
     {
       provide: LEGACY_CITIZEN_REPOSITORY,
       useClass: LegacyCitizenSQLServer2000Persistence,

@@ -11,6 +11,7 @@ import {
 import { LegacyCitizenHasConnectionsException } from '../../../../domain/exceptions/legacy-registry.exceptions';
 import { LegacyCitizenFilter } from '../../../../domain/value-objects/pagination-filter.vo';
 import { LegacyCitizenSqlAdapter } from '../../../adapters/legacy-citizen-sql.adapter';
+import { LegacyTableSchemaGuard } from '../../../adapters/legacy-table-schema.guard';
 import type {
   CountSqlRow,
   LegacyCitizenSqlRow,
@@ -24,7 +25,10 @@ export class LegacyCitizenSQLServer2000Persistence implements ILegacyCitizenRepo
     LegacyCitizenSQLServer2000Persistence.name,
   );
 
-  constructor(private readonly databaseService: DatabaseAbstract) {}
+  constructor(
+    private readonly databaseService: DatabaseAbstract,
+    private readonly schemaGuard: LegacyTableSchemaGuard,
+  ) {}
 
   public async findAll(
     filter: LegacyCitizenFilter,
@@ -58,14 +62,16 @@ export class LegacyCitizenSQLServer2000Persistence implements ILegacyCitizenRepo
   }
 
   public async create(citizen: LegacyCitizen): Promise<LegacyCitizen> {
-    const sql = LegacyCitizenSQLServer2000Queries.buildInsertQuery(citizen);
+    const safeCitizen =
+      await this.schemaGuard.sanitizeCitizenForInsert(citizen);
+    const sql = LegacyCitizenSQLServer2000Queries.buildInsertQuery(safeCitizen);
     this.logger.log(
-      `🗄️ [SQLSERVER_2000][INSERT dbo.CIUDADANO] cedula=${citizen.cedula} data=${JSON.stringify(citizen)}`,
+      `🗄️ [SQLSERVER_2000][INSERT dbo.CIUDADANO] cedula=${safeCitizen.cedula} data=${JSON.stringify(safeCitizen)}`,
     );
     const result = await this.databaseService.execute(sql);
-    const saved = (await this.findById(citizen.cedula)) ?? citizen;
+    const saved = (await this.findById(safeCitizen.cedula)) ?? safeCitizen;
     this.logger.log(
-      `✅ [SQLSERVER_2000][INSERT dbo.CIUDADANO] cedula=${citizen.cedula} affectedRows=${result.affectedRows} saved=${JSON.stringify(saved)}`,
+      `✅ [SQLSERVER_2000][INSERT dbo.CIUDADANO] cedula=${safeCitizen.cedula} affectedRows=${result.affectedRows} saved=${JSON.stringify(saved)}`,
     );
     return saved;
   }
@@ -74,12 +80,17 @@ export class LegacyCitizenSQLServer2000Persistence implements ILegacyCitizenRepo
     cedula: string,
     patch: UpdateLegacyCitizenPatch,
   ): Promise<LegacyCitizen | null> {
+    const safePatch =
+      await this.schemaGuard.sanitizeCitizenPatchForUpdate(patch);
+    if (Object.keys(safePatch).length === 0) {
+      return this.findById(cedula);
+    }
     const sql = LegacyCitizenSQLServer2000Queries.buildUpdateQuery(
       cedula,
-      patch,
+      safePatch,
     );
     this.logger.log(
-      `🗄️ [SQLSERVER_2000][UPDATE dbo.CIUDADANO] cedula=${cedula} patch=${JSON.stringify(patch)}`,
+      `🗄️ [SQLSERVER_2000][UPDATE dbo.CIUDADANO] cedula=${cedula} patch=${JSON.stringify(safePatch)}`,
     );
     const result = await this.databaseService.execute(sql);
     if (result.affectedRows === 0) {
