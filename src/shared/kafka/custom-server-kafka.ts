@@ -24,6 +24,7 @@ export class CustomServerKafka
   protected readonly logger = new Logger('CustomServerKafka');
   private readonly mainTopic: string;
   private readonly executionPolicy: IKafkaMessageExecutionPolicy;
+  private bindEventsPatched = false;
 
   constructor(
     options: any,
@@ -41,14 +42,17 @@ export class CustomServerKafka
   }
 
   public async listen(callback: (err?: unknown, ...args: unknown[]) => void) {
-    const originalBindEvents = this.bindEvents.bind(this);
-    this.bindEvents = async (consumer: any) => {
-      await consumer.subscribe({
-        topics: [this.mainTopic],
-        fromBeginning: false,
-      });
-      await originalBindEvents(consumer);
-    };
+    if (!this.bindEventsPatched) {
+      this.bindEventsPatched = true;
+      const originalBindEvents = this.bindEvents.bind(this);
+      this.bindEvents = async (consumer: any) => {
+        await consumer.subscribe({
+          topics: [this.mainTopic],
+          fromBeginning: false,
+        });
+        await originalBindEvents(consumer);
+      };
+    }
     return super.listen(callback);
   }
 

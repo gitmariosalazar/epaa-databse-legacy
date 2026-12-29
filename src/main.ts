@@ -37,8 +37,8 @@ async function bootstrap() {
             clientId: environments.EPAA_LEGACY_READINGS_KAFKA_CLIENT_ID,
             brokers: [environments.KAFKA_BROKER_URL],
             retry: {
-              retries: 5,
-              initialRetryTime: 300,
+              retries: 15,
+              initialRetryTime: 1000,
             },
           },
           consumer: {
@@ -66,10 +66,29 @@ async function bootstrap() {
   const port = environments.NODE_ENV === 'production' ? 3009 : 4009;
   await app.listen(port);
   logger.log(
-    `🚀🎉 The Epaa Database Legacy microservice is running: http://localhost:${port}✅`,
+    `🚀🎉 The Epaa Database Legacy microservice is running: http://localhost:${port}✅ (DATABASE_TYPE=${environments.DATABASE_TYPE}, KAFKA_TOPIC=${environments.KAFKA_TOPIC})`,
   );
 
-  await app.startAllMicroservices();
-  logger.log(`Nest application successfully started`);
+  // Reintentar conexión a Kafka si el broker todavía está arrancando para no quedar "sordo" con /health 200
+  let kafkaAttempt = 0;
+  while (true) {
+    kafkaAttempt += 1;
+    try {
+      await app.startAllMicroservices();
+      logger.log(
+        `✅ Nest Kafka microservice connected to topic=${environments.KAFKA_TOPIC} (attempt=${kafkaAttempt})`,
+      );
+      break;
+    } catch (error: unknown) {
+      const delayMs = Math.min(30000, kafkaAttempt * 5000);
+      logger.error(
+        `⚠️ Kafka startup failed (attempt=${kafkaAttempt}): ${
+          error instanceof Error ? error.message : String(error)
+        }. Retrying in ${delayMs / 1000}s...`,
+      );
+      await microservice.close().catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
 }
 bootstrap();
