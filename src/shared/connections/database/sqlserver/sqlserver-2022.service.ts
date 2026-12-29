@@ -1,197 +1,215 @@
-import { ConnectionPool, IResult, config, Transaction } from 'mssql';
-import { DatabaseAbstract } from '../abstract/abstract.database';
-import { environments } from 'src/settings/environments/environments';
+import { ConnectionPool, Transaction, Request, config } from 'mssql';
+import {
+  DatabaseAbstract,
+  IDatabaseClient,
+  MutationResponse,
+} from '../abstract/abstract.database';
 import { RpcException } from '@nestjs/microservices';
-import { statusCode } from 'src/settings/environments/status-code';
+import { environments } from '../../../../settings/environments/environments';
+import { statusCode } from '../../../../settings/environments/status-code';
 
-class DatabaseError extends Error {
-  constructor(message: string, public readonly code?: string) {
-    super(message);
-    this.name = 'DatabaseError';
+export class MSSQLClientWrapper implements IDatabaseClient {
+  constructor(
+    private readonly poolOrTransaction: ConnectionPool | Transaction,
+  ) {}
+
+  async query<T>(sql: string, params?: any[]): Promise<T[]> {
+    const request = new Request(this.poolOrTransaction);
+    let translatedSql = sql;
+
+    if (params && params.length > 0) {
+      params.forEach((param, idx) => {
+        if (
+          param &&
+          typeof param === 'object' &&
+          'name' in param &&
+          'value' in param
+        ) {
+          request.input(param.name, param.value);
+        } else {
+          const paramName = `p${idx}`;
+          request.input(paramName, param);
+          translatedSql = translatedSql.replace('?', `@${paramName}`);
+        }
+      });
+    }
+
+    const result = await request.query<T>(translatedSql);
+    return result.recordset;
   }
+
+  async execute(sql: string, params?: any[]): Promise<MutationResponse> {
+    const request = new Request(this.poolOrTransaction);
+    let translatedSql = sql;
+    if (params && params.length > 0) {
+      params.forEach((param, idx) => {
+        if (
+          param &&
+          typeof param === 'object' &&
+          'name' in param &&
+          'value' in param
+        ) {
+          request.input(param.name, param.value);
+        } else {
+          const paramName = `p${idx}`;
+          request.input(paramName, param);
+          translatedSql = translatedSql.replace('?', `@${paramName}`);
+        }
+      });
+    }
+    const result = await request.query(translatedSql);
+    return {
+      affectedRows: result.rowsAffected[0] || 0,
+    };
+  }
+
+  async release(): Promise<void> {}
 }
 
 export class DatabaseServiceSQLServer2022 extends DatabaseAbstract {
-  private static instance: DatabaseServiceSQLServer2022;
   private pool: ConnectionPool;
   private isConnected: boolean = false;
-  private readonly maxRetries: number = 3;
-  private readonly retryDelayMs: number = 1000;
-  private readonly queryTimeoutMs: number = 10000;
+  private connectPromise: Promise<void> | null = null;
+  private readonly requestTimeoutMs = 120000;
+  private readonly poolConfig: config;
 
-  public constructor() {
+  constructor() {
     super();
-    this.validateConfig();
-    console.log(environments.DATABASE_HOST, environments.DATABASE_NAME, environments.DATABASE_PASSWORD, environments.DATABASE_PORT, environments.DATABASE_USER)
-    const poolConfig: config = {
+    this.poolConfig = {
       user: environments.DATABASE_USER,
       password: environments.DATABASE_PASSWORD,
       server: environments.DATABASE_HOST,
       database: environments.DATABASE_NAME,
-      port: environments.DATABASE_PORT,
-      pool: {
-        max: 20,
-        min: 0,
-        idleTimeoutMillis: 30000
-      },
+      port: Number(environments.DATABASE_PORT),
       options: {
         encrypt: false,
         trustServerCertificate: true,
-        requestTimeout: 2000
-      }
+      },
+      connectionTimeout: 5000,
+      requestTimeout: this.requestTimeoutMs,
     };
+    this.pool = this.createPool();
+  }
 
-    this.pool = new ConnectionPool(poolConfig);
-    this.pool.on('error', (err) => {
-      console.error('Unexpected error on idle client', err);
+  private createPool(): ConnectionPool {
+    const pool = new ConnectionPool(this.poolConfig);
+    pool.on('error', (err) => {
+      console.error('❌ SQL Server 2022 Pool Error:', err?.message ?? err);
       this.isConnected = false;
     });
+    return pool;
   }
 
-  public static getInstance(): DatabaseServiceSQLServer2022 {
-    if (!DatabaseServiceSQLServer2022.instance) {
-      DatabaseServiceSQLServer2022.instance = new DatabaseServiceSQLServer2022();
+  private isConnectionLostError(error: any): boolean {
+    const code = String(error?.code ?? '').toUpperCase();
+    return (
+      code === 'ECONNRESET' ||
+      code === 'ESOCKET' ||
+      code === 'ECONNCLOSED' ||
+      code === 'ENOTOPEN' ||
+      code === 'ETIMEOUT'
+    );
+  }
+
+  public async connect(): Promise<void> {
+    if (this.isConnected && this.pool.connected) return;
+    if (this.connectPromise) {
+      return this.connectPromise;
     }
-    return DatabaseServiceSQLServer2022.instance;
+
+    this.connectPromise = (async () => {
+      try {
+        if (!this.pool.connected) {
+          this.pool = this.createPool();
+        }
+        await this.pool.connect();
+        this.isConnected = true;
+        console.log('🛢️ Connected to SQL Server 2022');
+      } catch (error) {
+        console.error(
+          '❌ SQL Server 2022 Connection Failed (Non-fatal at startup):',
+          error?.message ?? error,
+        );
+        this.isConnected = false;
+      } finally {
+        this.connectPromise = null;
+      }
+    })();
+
+    return this.connectPromise;
   }
 
-  private validateConfig(): void {
-    const requiredConfigs = {
-      databaseUsername: environments.DATABASE_USER,
-      databaseHostname: environments.DATABASE_HOST,
-      databasePassword: environments.DATABASE_PASSWORD,
-      databaseName: environments.DATABASE_NAME,
-      databasePort: environments.DATABASE_PORT
-    };
-
-    for (const [key, value] of Object.entries(requiredConfigs)) {
-      if (!value) {
+  private async ensureConnected(): Promise<void> {
+    if (!this.isConnected || !this.pool.connected) {
+      await this.connect();
+      if (!this.isConnected || !this.pool.connected) {
         throw new RpcException({
-          statusCode: statusCode.INTERNAL_SERVER_ERROR,
-          message: `Database configuration error: Missing ${key}`,
+          statusCode: statusCode.SERVICE_UNAVAILABLE,
+          message: 'SQL Server 2022 is down',
         });
       }
     }
   }
 
-  async onModuleInit(): Promise<void> {
-    await this.connect();
-  }
-
-  async onModuleDestroy(): Promise<void> {
-    await this.close();
-  }
-
-  public async connect(): Promise<void> {
-    if (this.isConnected) {
-      console.log('Already connected to SQL Server');
-      return;
-    }
-
-    for (let attempt = 1; attempt <= this.maxRetries; attempt++) {
-      try {
-        await this.pool.connect();
-        await this.pool.request().query('SELECT GETDATE()');
-        this.isConnected = true;
-        console.log('🛢️ Connected to SQL Server successfully 🎉!');
-        return;
-      } catch (error) {
-        const errorMessage = `Attempt ${attempt}/${this.maxRetries} - Failed to connect to SQL Server: ${error.message}`;
-        console.error(errorMessage);
-
-        if (attempt === this.maxRetries) {
-          throw new RpcException({
-            statusCode: statusCode.INTERNAL_SERVER_ERROR,
-            message: 'Database connection failed after maximum retries: ' + error.message,
-          });
-        }
-
-        await new Promise(resolve => setTimeout(resolve, this.retryDelayMs * Math.pow(2, attempt)));
-      }
-    }
-  }
-
-  public async transaction<T>(operations: (request: Request) => Promise<T>): Promise<T> {
-    if (!this.isConnected) throw new RpcException({
-      statusCode: statusCode.INTERNAL_SERVER_ERROR,
-      message: 'Database is not connected',
-    });
-    const transaction = new Transaction(this.pool);
-    await transaction.begin();
-
+  public async query<T>(sql: string, params: any[] = []): Promise<T[]> {
+    await this.ensureConnected();
     try {
-      const request = new Request(transaction);
-      const result = await operations(request);
+      const client = new MSSQLClientWrapper(this.pool);
+      return await client.query<T>(sql, params);
+    } catch (error) {
+      if (this.isConnectionLostError(error)) {
+        this.isConnected = false;
+      }
+      throw error;
+    }
+  }
+
+  public async execute(
+    sql: string,
+    params: any[] = [],
+  ): Promise<MutationResponse> {
+    await this.ensureConnected();
+    try {
+      const client = new MSSQLClientWrapper(this.pool);
+      return await client.execute(sql, params);
+    } catch (error) {
+      if (this.isConnectionLostError(error)) {
+        this.isConnected = false;
+      }
+      throw error;
+    }
+  }
+
+  public async transaction<T>(
+    operations: (client: IDatabaseClient) => Promise<T>,
+  ): Promise<T> {
+    await this.ensureConnected();
+    const transaction = new Transaction(this.pool);
+    try {
+      await transaction.begin();
+      const wrapper = new MSSQLClientWrapper(transaction);
+      const result = await operations(wrapper);
       await transaction.commit();
       return result;
     } catch (error) {
-      await transaction.rollback();
-      const errorMessage = `Transaction failed: ${error.message}`;
-      console.error(errorMessage);
+      await transaction.rollback().catch(() => {});
+      if (this.isConnectionLostError(error)) {
+        this.isConnected = false;
+      }
       throw new RpcException({
         statusCode: statusCode.INTERNAL_SERVER_ERROR,
-        message: errorMessage,
+        message: error?.message ?? 'Transaction failed',
       });
     }
   }
 
-  public async query<T>(sql: string, params: { name: string; value: any }[] = []): Promise<T[]> {
-    if (!this.isConnected) {
-      throw new RpcException({
-        statusCode: statusCode.INTERNAL_SERVER_ERROR,
-        message: 'Database is not connected',
-      });
-    }
-
-    try {
-      const request = this.pool.request();
-      params.forEach(param => {
-        request.input(param.name, param.value);
-      });
-
-      const result: IResult<T> = await Promise.race([
-        request.query<T>(sql),
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new RpcException({
-            statusCode: statusCode.INTERNAL_SERVER_ERROR,
-            message: 'Query timeout',
-          })), this.queryTimeoutMs)
-        )
-      ]) as IResult<T>;
-
-      console.log(`Query executed successfully: ${sql.slice(0, 50)}...`);
-      return result.recordset;
-    } catch (error) {
-      const errorMessage = `Database query failed: ${error.message}`;
-      console.error(errorMessage, { sql, params });
-      throw new RpcException({
-        statusCode: statusCode.INTERNAL_SERVER_ERROR,
-        message: errorMessage,
-      });
-    }
+  public async getClient(): Promise<IDatabaseClient> {
+    await this.ensureConnected();
+    return new MSSQLClientWrapper(this.pool);
   }
-
 
   public async close(): Promise<void> {
-    if (!this.isConnected) {
-      console.log('Database connection already closed');
-      return;
-    }
-
-    try {
-      await this.pool.close();
-      this.isConnected = false;
-      console.log('Database connection closed successfully');
-    } catch (error) {
-      console.error(`Failed to close database connection: ${error.message}`);
-      throw new RpcException({
-        statusCode: statusCode.INTERNAL_SERVER_ERROR,
-        message: 'Failed to close database connection: ' + error.message,
-      });
-    }
-  }
-
-  public getConnectionStatus(): boolean {
-    return this.isConnected;
+    await this.pool.close().catch(() => {});
+    this.isConnected = false;
   }
 }

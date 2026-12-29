@@ -1,0 +1,32 @@
+export class LegacyInterannualComparisonResponse {
+  sector!: number;
+  homologousAccountsCount!: number;
+  readingsBaseYear!: number;
+  readingsTargetYear!: number;
+  deltaReadings!: number;
+  volumeBaseYearM3!: number;
+  volumeTargetYearM3!: number;
+  deltaVolumeM3!: number;
+  varianceVolumePercentage!: number;
+  billedBaseYearUsd!: number;
+  billedTargetYearUsd!: number;
+  deltaBilledUsd!: number;
+  varianceBilledPercentage!: number;
+  managementDiagnostic!: string;
+  titleBaseYearUsd?: number;
+  titleTargetYearUsd?: number;
+  interestBaseYearUsd?: number;
+  interestTargetYearUsd?: number;
+  surchargesBaseYearUsd?: number;
+  surchargesTargetYearUsd?: number;
+  collectedBaseYearUsd?: number;
+  collectedTargetYearUsd?: number;
+  deltaCollectedUsd?: number;
+  pendingBaseYearUsd?: number;
+  pendingTargetYearUsd?: number;
+  deltaPendingUsd?: number;
+  overdueBaseYearUsd?: number;
+  overdueTargetYearUsd?: number;
+  interestImprovementsBaseYearUsd?: number;
+  interestImprovementsTargetYearUsd?: number;
+}

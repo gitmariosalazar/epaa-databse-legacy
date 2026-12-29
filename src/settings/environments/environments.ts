@@ -1,5 +1,12 @@
-import 'dotenv/config';
+import * as dotenv from 'dotenv';
 import * as Joi from 'joi';
+
+dotenv.config({
+  path:
+    process.env.NODE_ENV === 'production'
+      ? '.env.production'
+      : '.env.development',
+});
 
 interface EnvironmentsVariables {
   NODE_ENV: 'development' | 'production' | 'test' | 'provision';
@@ -18,13 +25,19 @@ interface EnvironmentsVariables {
   EPAA_LEGACY_READINGS_KAFKA_CLIENT: string;
   KAFKA_BROKER_INTERNAL: string;
   KAFKA_BROKER_EXTERNAL: string;
+  DATABASE_TYPE: 'sqlserver_2000' | 'sqlserver_2022';
+  POSTGRESQL_HOST: string;
+  POSTGRESQL_PORT: number;
+  POSTGRESQL_USER: string;
+  POSTGRESQL_PASSWORD: string;
+  POSTGRESQL_DATABASE: string;
 }
 
 const environmentsSchema = Joi.object<EnvironmentsVariables>({
   NODE_ENV: Joi.string()
     .valid('development', 'production', 'test', 'provision')
     .required(),
-  DATABASE_PORT: Joi.number().default(5432),
+  DATABASE_PORT: Joi.number().default(1433),
   DATABASE_HOST: Joi.string().required(),
   DATABASE_USER: Joi.string().required(),
   DATABASE_PASSWORD: Joi.string().required(),
@@ -38,7 +51,10 @@ const environmentsSchema = Joi.object<EnvironmentsVariables>({
   EPAA_LEGACY_READINGS_KAFKA_GROUP_ID: Joi.string().required(),
   EPAA_LEGACY_READINGS_KAFKA_CLIENT: Joi.string().required(),
   KAFKA_BROKER_INTERNAL: Joi.string().required(),
-  KAFKA_BROKER_EXTERNAL: Joi.string().required()
+  KAFKA_BROKER_EXTERNAL: Joi.string().required(),
+  DATABASE_TYPE: Joi.string()
+    .valid('sqlserver_2000', 'sqlserver_2022')
+    .default('sqlserver_2022'),
 }).unknown(true);
 
 const { error, value: envVars } = environmentsSchema.validate(process.env);
@@ -57,11 +73,20 @@ export const environments: EnvironmentsVariables = {
   DEBUG: envVars.DEBUG === true,
   ALLOWED_HOSTS: envVars.ALLOWED_HOSTS,
   SECRET_KEY: envVars.SECRET_KEY,
-  KAFKA_BROKER_URL: envVars.KAFKA_BROKER_INTERNAL || envVars.KAFKA_BROKER_EXTERNAL,
+  KAFKA_BROKER_URL:
+    envVars.KAFKA_BROKER_INTERNAL || envVars.KAFKA_BROKER_EXTERNAL,
   KAFKA_TOPIC: envVars.KAFKA_TOPIC,
-  EPAA_LEGACY_READINGS_KAFKA_CLIENT_ID: envVars.EPAA_LEGACY_READINGS_KAFKA_CLIENT_ID,
-  EPAA_LEGACY_READINGS_KAFKA_GROUP_ID: envVars.EPAA_LEGACY_READINGS_KAFKA_GROUP_ID,
+  EPAA_LEGACY_READINGS_KAFKA_CLIENT_ID:
+    envVars.EPAA_LEGACY_READINGS_KAFKA_CLIENT_ID,
+  EPAA_LEGACY_READINGS_KAFKA_GROUP_ID:
+    envVars.EPAA_LEGACY_READINGS_KAFKA_GROUP_ID,
   EPAA_LEGACY_READINGS_KAFKA_CLIENT: envVars.EPAA_LEGACY_READINGS_KAFKA_CLIENT,
   KAFKA_BROKER_EXTERNAL: envVars.KAFKA_BROKER_EXTERNAL,
-  KAFKA_BROKER_INTERNAL: envVars.KAFKA_BROKER_INTERNAL
+  KAFKA_BROKER_INTERNAL: envVars.KAFKA_BROKER_INTERNAL,
+  DATABASE_TYPE: envVars.DATABASE_TYPE as 'sqlserver_2000' | 'sqlserver_2022',
+  POSTGRESQL_HOST: envVars.POSTGRESQL_HOST,
+  POSTGRESQL_PORT: Number(envVars.POSTGRESQL_PORT),
+  POSTGRESQL_USER: envVars.POSTGRESQL_USER,
+  POSTGRESQL_PASSWORD: envVars.POSTGRESQL_PASSWORD,
+  POSTGRESQL_DATABASE: envVars.POSTGRESQL_DATABASE,
 };

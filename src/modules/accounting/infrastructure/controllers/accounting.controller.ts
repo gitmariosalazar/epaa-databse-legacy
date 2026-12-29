@@ -1,0 +1,345 @@
+import { Controller, Get } from '@nestjs/common';
+import { MessagePattern, Payload } from '@nestjs/microservices';
+import { DateRangeParams } from '../../domain/schemas/dto/response/entry-data.response';
+import { AccountingService } from '../../application/services/accounting.service';
+import { UpdateDailyInterestsService } from '../../application/services/update-daily-interests.service';
+import { raw } from 'express';
+import {
+  GeneralCollectionsParams,
+  GeneralTrendCollectionsParams,
+} from '../../domain/schemas/dto/request/general-collection.params';
+import {
+  AgreementsCustomerParams,
+  AgreementsParams,
+} from '../../domain/schemas/dto/request/agreements.params';
+
+@Controller('accounting')
+export class AccountingController {
+  constructor(
+    private readonly accountingService: AccountingService,
+    private readonly updateDailyInterestsService: UpdateDailyInterestsService,
+  ) {}
+
+  @Get('find-payment-readings-by-payment-date')
+  @MessagePattern(
+    'epaa-legacy.accounting.find-payment-readings-by-payment-date',
+  )
+  findPaymentReadingsByPaymentDate(@Payload() paymentDate: string) {
+    return this.accountingService.findAllPaymentReadingPayrollsByDate(
+      paymentDate,
+    );
+  }
+
+  @Get('find-payment-by-payment-date-and-order')
+  @MessagePattern(
+    'epaa-legacy.accounting.find-payment-by-payment-date-and-order',
+  )
+  findPaymentByPaymentDateAndOrder(
+    @Payload() data: { paymentDate: string; orderValue: number },
+  ) {
+    return this.accountingService.findAllPaymentByDateAndOrderValue(
+      data.paymentDate,
+      data.orderValue,
+    );
+  }
+
+  @Get('find-payment-by-init-date-and-end-date')
+  @MessagePattern(
+    'epaa-legacy.accounting.find-payment-by-init-date-and-end-date',
+  )
+  findPaymentByInitDateAndEndDate(
+    @Payload()
+    data: {
+      initDate: string;
+      endDate: string;
+      limit?: number;
+      offset?: number;
+    },
+  ) {
+    return this.accountingService.findAllPaymentByInitDateAndEndDate(
+      data.initDate,
+      data.endDate,
+      data.limit,
+      data.offset,
+    );
+  }
+
+  @Get('get-daily-grouped-report')
+  @MessagePattern('epaa-legacy.accounting.get-daily-grouped-report')
+  getDailyGroupedReport(
+    @Payload() raw: { initDate?: string; endDate?: string; startDate?: string },
+  ) {
+    const params = new DateRangeParams(
+      raw.startDate ?? raw.initDate ?? '',
+      raw.endDate ?? '',
+    );
+    return this.accountingService.getDailyGroupedReport(params);
+  }
+
+  @Get('get-facilito-grouped-report-by-date')
+  @MessagePattern('epaa-legacy.accounting.get-facilito-grouped-report-by-date')
+  getFacilitoGroupedReportByDate(
+    @Payload() payload: string | { date?: string },
+  ) {
+    const date = typeof payload === 'string' ? payload : (payload?.date ?? '');
+    return this.accountingService.getFacilitoGroupedReportByDate(date);
+  }
+
+  @Get('get-facilito-daily-collection-detail-by-date')
+  @MessagePattern(
+    'epaa-legacy.accounting.get-facilito-daily-collection-detail-by-date',
+  )
+  getFacilitoDailyCollectionDetailByDate(
+    @Payload() payload: string | { date?: string },
+  ) {
+    const date = typeof payload === 'string' ? payload : (payload?.date ?? '');
+    return this.accountingService.getFacilitoDailyCollectionDetailByDate(date);
+  }
+
+  @Get('get-daily-collector-summary')
+  @MessagePattern('epaa-legacy.accounting.get-daily-collector-summary')
+  getDailyCollectorSummary(
+    @Payload() raw: { initDate?: string; endDate?: string; startDate?: string },
+  ) {
+    const params = new DateRangeParams(
+      raw.startDate ?? raw.initDate ?? '',
+      raw.endDate ?? '',
+    );
+    return this.accountingService.getDailyCollectorSummary(params);
+  }
+
+  @Get('get-daily-payment-method-report')
+  @MessagePattern('epaa-legacy.accounting.get-daily-payment-method-report')
+  getDailyPaymentMethodReport(
+    @Payload() raw: { initDate?: string; endDate?: string; startDate?: string },
+  ) {
+    const params = new DateRangeParams(
+      raw.startDate ?? raw.initDate ?? '',
+      raw.endDate ?? '',
+    );
+    return this.accountingService.getDailyPaymentMethodReport(params);
+  }
+
+  @Get('get-full-breakdown-report')
+  @MessagePattern('epaa-legacy.accounting.get-full-breakdown-report')
+  getFullBreakdownReport(
+    @Payload() raw: { initDate?: string; endDate?: string; startDate?: string },
+  ) {
+    const params = new DateRangeParams(
+      raw.startDate ?? raw.initDate ?? '',
+      raw.endDate ?? '',
+    );
+    return this.accountingService.getFullBreakdownReport(params);
+  }
+
+  @Get('find-all-overdue-payments')
+  @MessagePattern('epaa-legacy.accounting.find-all-overdue-payments')
+  findAllOverduePayments(
+    @Payload()
+    data: {
+      limit?: number;
+      offset?: number;
+    },
+  ) {
+    return this.accountingService.findAllOverduePayments(
+      data.limit,
+      data.offset,
+    );
+  }
+
+  @Get('find-overdue-summary')
+  @MessagePattern('epaa-legacy.accounting.find-overdue-summary')
+  findOverdueSummary() {
+    return this.accountingService.findOverdueSummary();
+  }
+
+  @Get('find-yearly-overdue-summary')
+  @MessagePattern('epaa-legacy.accounting.find-yearly-overdue-summary')
+  findYearlyOverdueSummary() {
+    return this.accountingService.findYearlyOverdueSummary();
+  }
+
+  @Get('find-monthly-debt-summary')
+  @MessagePattern('epaa-legacy.accounting.find-monthly-debt-summary')
+  findMonthlyDebtSummary() {
+    return this.accountingService.findMonthlyDebtSummary();
+  }
+
+  @Get('find-pending-readings-by-cadastral-key')
+  @MessagePattern(
+    'epaa-legacy.accounting.find-pending-readings-by-cadastral-key',
+  )
+  findPendingReadingsByCadastralKey(@Payload() cadastralKey: string) {
+    return this.accountingService.findPendingReadingsByCadastralKey(
+      cadastralKey,
+    );
+  }
+
+  @Get('find-pending-readings-by-card-id')
+  @MessagePattern('epaa-legacy.accounting.find-pending-readings-by-card-id')
+  findPendingReadingsByCardId(@Payload() cardId: string) {
+    return this.accountingService.findPendingReadingsByCardId(cardId);
+  }
+
+  @Get('find-pending-readings-by-cadastral-key-or-card-id')
+  @MessagePattern(
+    'epaa-legacy.accounting.find-pending-readings-by-cadastral-key-or-card-id',
+  )
+  findPendingReadingsByCadastralKeyOrCardId(@Payload() searchValue: string) {
+    return this.accountingService.findPendingReadingsByCadastralKeyOrCardId(
+      searchValue,
+    );
+  }
+
+  @Get('find-pending-readings-by-cadastral-key-or-card-id-all')
+  @MessagePattern(
+    'epaa-legacy.accounting.find-pending-readings-by-cadastral-key-or-card-id-all',
+  )
+  findPendingReadingsByCadastralKeyOrCardIdAll(@Payload() searchValue: string) {
+    return this.accountingService.findPendingReadingsByCadastralKeyOrCardIdAll(
+      searchValue,
+    );
+  }
+
+  @Get('get-general-collection-kpi')
+  @MessagePattern('epaa-legacy.accounting.get-general-collection-kpi')
+  getGeneralCollectionKPI(@Payload() params: GeneralCollectionsParams) {
+    return this.accountingService.getGeneralCollectionKPI(params);
+  }
+
+  @Get('get-general-collection-report')
+  @MessagePattern('epaa-legacy.accounting.get-general-collection-report')
+  getGeneralCollectionReport(@Payload() params: GeneralCollectionsParams) {
+    return this.accountingService.getGeneralCollectionReport(params);
+  }
+
+  @Get('get-general-daily-collection-grouped-report')
+  @MessagePattern(
+    'epaa-legacy.accounting.get-general-daily-collection-grouped-report',
+  )
+  getGeneralDailyCollectionGroupedReport(
+    @Payload() params: GeneralCollectionsParams,
+  ) {
+    return this.accountingService.getGeneralDailyCollectionGroupedReport(
+      params,
+    );
+  }
+
+  @Get('get-general-yearly-collection-grouped-report')
+  @MessagePattern(
+    'epaa-legacy.accounting.get-general-yearly-collection-grouped-report',
+  )
+  getGeneralYearlyCollectionGroupedReport(
+    @Payload() params: GeneralTrendCollectionsParams,
+  ) {
+    return this.accountingService.getGeneralYearlyCollectionGroupedReport(
+      params,
+    );
+  }
+
+  @Get('get-general-monthly-collection-grouped-report')
+  @MessagePattern(
+    'epaa-legacy.accounting.get-general-monthly-collection-grouped-report',
+  )
+  getGeneralMonthlyCollectionGroupedReport(
+    @Payload() params: GeneralTrendCollectionsParams,
+  ) {
+    return this.accountingService.getGeneralMonthlyCollectionGroupedReport(
+      params,
+    );
+  }
+
+  @Get('get-general-yearly-collection-kpi')
+  @MessagePattern('epaa-legacy.accounting.get-general-yearly-collection-kpi')
+  getGeneralYearlyCollectionKPI(
+    @Payload() params: GeneralTrendCollectionsParams,
+  ) {
+    return this.accountingService.getGeneralYearlyCollectionKPI(params);
+  }
+
+  @Get('get-general-monthly-collection-kpi')
+  @MessagePattern('epaa-legacy.accounting.get-general-monthly-collection-kpi')
+  getGeneralMonthlyCollectionKPI(
+    @Payload() params: GeneralTrendCollectionsParams,
+  ) {
+    return this.accountingService.getGeneralMonthlyCollectionKPI(params);
+  }
+
+  @Get('get-agreements-kpi')
+  @MessagePattern('epaa-legacy.accounting.get-agreements-kpi')
+  getAgreementsKpi(@Payload() params: AgreementsParams) {
+    return this.accountingService.getAgreementsKpi(params);
+  }
+
+  @Get('get-agreements-kpi-customer')
+  @MessagePattern('epaa-legacy.accounting.get-agreements-kpi-customer')
+  getAgreementsKpiCustomer(
+    @Payload() data: { cardId: string; params: AgreementsCustomerParams },
+  ) {
+    return this.accountingService.getAgreementsKpiCustomer(
+      data.cardId,
+      data.params,
+    );
+  }
+
+  @Get('get-agreement-installment-details')
+  @MessagePattern('epaa-legacy.accounting.get-agreement-installment-details')
+  getAgreementInstallmentDetails(
+    @Payload() data: { cardId: string; params: DateRangeParams },
+  ) {
+    return this.accountingService.getAgreementInstallmentDetails(
+      data.cardId,
+      data.params,
+    );
+  }
+
+  @Get('get-monthly-collection-summary')
+  @MessagePattern('epaa-legacy.accounting.get-monthly-collection-summary')
+  getMonthlyCollectionSummary(@Payload() monthsBack: number) {
+    return this.accountingService.getMonthlyCollectionSummary(monthsBack);
+  }
+
+  @Get('get-debtors-with-risk')
+  @MessagePattern('epaa-legacy.accounting.get-debtors-with-risk')
+  getDebtorsWithRisk() {
+    return this.accountingService.getDebtorsWithRisk();
+  }
+
+  @Get('get-collector-performance')
+  @MessagePattern('epaa-legacy.accounting.get-collector-performance')
+  getCollectorPerformance(@Payload() params: DateRangeParams) {
+    return this.accountingService.getCollectorPerformance(params);
+  }
+
+  @Get('get-payment-method-summary')
+  @MessagePattern('epaa-legacy.accounting.get-payment-method-summary')
+  getPaymentMethodSummary(@Payload() params: DateRangeParams) {
+    return this.accountingService.getPaymentMethodSummary(params);
+  }
+
+  @Get('get-citizen-summary')
+  @MessagePattern('epaa-legacy.accounting.get-citizen-summary')
+  getCitizenSummary(@Payload() params: DateRangeParams) {
+    return this.accountingService.getCitizenSummary(params);
+  }
+
+  @Get('find-history-invoices')
+  @MessagePattern('epaa-legacy.accounting.find-history-invoices')
+  findHistoryInvoices(
+    @Payload()
+    data: {
+      cardId: string;
+      period: { startDate: string; endDate: string };
+    },
+  ) {
+    return this.accountingService.findHistoryInvoicesByCadastralKeyOrCardId(
+      data.cardId,
+      data.period,
+    );
+  }
+
+  @MessagePattern('epaa-legacy.accounting.execute-daily-interest')
+  executeDailyInterest() {
+    return this.updateDailyInterestsService.execute();
+  }
+}

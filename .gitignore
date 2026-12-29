@@ -12,6 +12,8 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
+scratch/
+
 # OS
 .DS_Store
 
@@ -42,6 +44,8 @@ lerna-debug.log*
 .env.test.local
 .env.production.local
 .env.local
+.env.production
+.env.development
 
 # temp directory
 .temp

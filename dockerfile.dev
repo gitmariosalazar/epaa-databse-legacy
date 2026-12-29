@@ -3,6 +3,7 @@ FROM node:24-bullseye AS deps
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     curl \
+    netcat-traditional \
     nano \
     unixodbc \
     unixodbc-dev \
@@ -36,12 +37,13 @@ WORKDIR /usr/src/app
 COPY package*.json ./
 COPY package-lock.json ./
 
-RUN npm install
+RUN npm config set registry https://registry.yarnpkg.com/ \
+ && npm install
 
 COPY . .
 
 ENV NODE_ENV=development
 
-EXPOSE 4009
+#EXPOSE 4009
 
 CMD ["npm", "run", "start:dev"]
