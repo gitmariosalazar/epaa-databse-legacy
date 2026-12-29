@@ -13,13 +13,23 @@ import { FindLegacyConnectionByKeyUseCase } from '../../application/usecases/con
 import { FindLegacyConnectionsByCitizenUseCase } from '../../application/usecases/connections/find-legacy-connections-by-citizen.use-case';
 import { UpdateLegacyConnectionUseCase } from '../../application/usecases/connections/update-legacy-connection.use-case';
 import { UpsertLegacyConnectionUseCase } from '../../application/usecases/connections/upsert-legacy-connection.use-case';
+import { CreateLegacyIncomeDataUseCase } from '../../application/usecases/income-data/create-legacy-income-data.use-case';
+import { DeleteLegacyIncomeDataUseCase } from '../../application/usecases/income-data/delete-legacy-income-data.use-case';
+import { FindAllLegacyIncomeDataUseCase } from '../../application/usecases/income-data/find-all-legacy-income-data.use-case';
+import { FindLegacyIncomeDataByClientUseCase } from '../../application/usecases/income-data/find-legacy-income-data-by-client.use-case';
+import { FindLegacyIncomeDataByIdUseCase } from '../../application/usecases/income-data/find-legacy-income-data-by-id.use-case';
+import { UpdateLegacyIncomeDataUseCase } from '../../application/usecases/income-data/update-legacy-income-data.use-case';
+import { UpsertLegacyIncomeDataUseCase } from '../../application/usecases/income-data/upsert-legacy-income-data.use-case';
 import { LEGACY_CITIZEN_REPOSITORY } from '../../domain/contracts/legacy-citizen.repository.interface';
 import { LEGACY_CONNECTION_REPOSITORY } from '../../domain/contracts/legacy-connection.repository.interface';
+import { LEGACY_INCOME_DATA_REPOSITORY } from '../../domain/contracts/legacy-income-data.repository.interface';
 import { LegacyTableSchemaGuard } from '../adapters/legacy-table-schema.guard';
 import { LegacyCitizenController } from '../controllers/legacy-citizen.controller';
 import { LegacyConnectionController } from '../controllers/legacy-connection.controller';
+import { LegacyIncomeDataController } from '../controllers/legacy-income-data.controller';
 import { LegacyCitizenSQLServer2022Persistence } from '../repositories/sqlserver/persistence/legacy-citizen-sqlserver2022.persistence';
 import { LegacyConnectionSQLServer2022Persistence } from '../repositories/sqlserver/persistence/legacy-connection-sqlserver2022.persistence';
+import { LegacyIncomeDataSQLServer2022Persistence } from '../repositories/sqlserver/persistence/legacy-income-data-sqlserver2022.persistence';
 
 const USE_CASES = [
   FindAllLegacyCitizensUseCase,
@@ -35,11 +45,22 @@ const USE_CASES = [
   UpdateLegacyConnectionUseCase,
   DeleteLegacyConnectionUseCase,
   UpsertLegacyConnectionUseCase,
+  FindAllLegacyIncomeDataUseCase,
+  FindLegacyIncomeDataByIdUseCase,
+  FindLegacyIncomeDataByClientUseCase,
+  CreateLegacyIncomeDataUseCase,
+  UpdateLegacyIncomeDataUseCase,
+  DeleteLegacyIncomeDataUseCase,
+  UpsertLegacyIncomeDataUseCase,
 ];
 
 @Module({
   imports: [DatabasePersistenceModule],
-  controllers: [LegacyCitizenController, LegacyConnectionController],
+  controllers: [
+    LegacyCitizenController,
+    LegacyConnectionController,
+    LegacyIncomeDataController,
+  ],
   providers: [
     ...USE_CASES,
     LegacyTableSchemaGuard,
@@ -51,11 +72,16 @@ const USE_CASES = [
       provide: LEGACY_CONNECTION_REPOSITORY,
       useClass: LegacyConnectionSQLServer2022Persistence,
     },
+    {
+      provide: LEGACY_INCOME_DATA_REPOSITORY,
+      useClass: LegacyIncomeDataSQLServer2022Persistence,
+    },
   ],
   exports: [
     ...USE_CASES,
     LEGACY_CITIZEN_REPOSITORY,
     LEGACY_CONNECTION_REPOSITORY,
+    LEGACY_INCOME_DATA_REPOSITORY,
   ],
 })
 export class LegacyRegistrySQLServer2022Module {}

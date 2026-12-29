@@ -10,6 +10,11 @@ import {
   LegacyConnectionProps,
   UpdateLegacyConnectionPatch,
 } from '../../domain/entities/legacy-connection.entity';
+import {
+  LegacyIncomeData,
+  LegacyIncomeDataProps,
+  UpdateLegacyIncomeDataPatch,
+} from '../../domain/entities/legacy-income-data.entity';
 
 interface InformationSchemaColumnRow {
   readonly COLUMN_NAME?: string;
@@ -91,6 +96,88 @@ const CONNECTION_PROP_TO_COLUMN: Readonly<
   usuarioActualizacion: 'usuario_actualizacion',
   codigoPredioActual: 'codigo_predio_actual',
 };
+
+const INCOME_DATA_PROP_TO_COLUMN: Readonly<
+  Record<keyof LegacyIncomeDataProps, string>
+> = {
+  codIngreso: 'Cod_Ingreso',
+  codClienteIngreso: 'CodCliente_Ingreso',
+  codTituloDatos: 'Cod_Titulo_Datos',
+  numeroTitulo: 'NumeroTitulo',
+  valorTitulo: 'Valor_Titulo',
+  fechaIngreso: 'Fecha_Ingreso',
+  fechaVencimiento: 'Fecha_Vencimiento',
+  fechaVencInteres: 'Fecha_Venc_Interes',
+  fechaPago: 'Fecha_Pago',
+  nombreEsp: 'Nombre_Esp',
+  comentario: 'Comentario',
+  direccion: 'Direccion',
+  userIngreso: 'User_Ingreso',
+  userCobro: 'User_Cobro',
+  claveCatastral: 'ClaveCatastral',
+  avaluoComercial: 'Avaluo_Comercial',
+  avaluoCatastral: 'Avaluo_Catastral',
+  baseImponible: 'Base_Imponible',
+  estadoIngreso: 'Estado_Ingreso',
+  tipoDeIngreso: 'Tipo_De_Ingreso',
+  descuentos: 'Descuentos',
+  recargoOld: 'Recargo_old',
+  intereses: 'Intereses',
+  numTramite: 'Num_tramite',
+  codAdoquinado: 'Cod_Adoquinado',
+  cuotaDel: 'Cuota_Del',
+  nombre: 'nombre',
+  recargoReg: 'Recargo_REG',
+  notificacion: 'Notificacion',
+  citacion: 'Citacion',
+  comentario1: 'Comentario1',
+  recaudador: 'Recaudador',
+  fechaEmision: 'fechaEmision',
+  claveCatastralAux: 'ClaveCatastralAux',
+  direccionAux: 'direccionAux',
+  comentario2: 'Comentario2',
+  indicadorReconexion: 'IndicadorReconexion',
+  idObraPredio: 'IdObraPredio',
+  formaDePago: 'FormaDePago',
+  iva: 'IVA',
+  fechaPagoAux: 'FechaPagoAux',
+  estadoImpresion: 'EstadoImpresion',
+  fechaImpresion: 'FechaImpresion',
+  numeroImpresion: 'NumeroImpresion',
+  secuenciaAcometida: 'SecuenciaAcometida',
+  valorTerceros: 'ValorTerceros',
+  tipoCliente: 'TipoCliente',
+  numeroFacturaSerie: 'NumeroFacturaSerie',
+  numeroSerie: 'NumeroSerie',
+  numeroFactura: 'NumeroFactura',
+  autorizacion: 'Autorizacion',
+  generadoXml: 'generadoXML',
+  condonacion: 'condonacion',
+  interesMejoras: 'interes_mejoras',
+  interesMejorasNc: 'interes_mejoras_nc',
+  multasMejoras: 'multas_mejoras',
+  multasMejorasAct: 'multas_mejoras_act',
+  numeroXml: 'numeroxml',
+  condonado: 'condonado',
+  fechaFactura: 'fecha_factura',
+  fechaFacturaMultas: 'fecha_factura_multas',
+  convenio: 'convenio',
+  fechaCompensacion: 'fecha_compensacion',
+  codIngresoMejoras: 'cod_ingreso_mejoras',
+  multaReconexcion: 'multa_reconexcion',
+  recargo: 'Recargo',
+  tasaBasura: 'tasa_basura',
+  tasaBasuraAnterior: 'tasa_basura_anterior',
+  descuentoTb: 'descuento_tb',
+  usuarioUltimaActualizacionTasa: 'usuario_ultima_actualizacion_tasa',
+  tasaBasuraAnteriorOficial: 'tasa_basura_anterior_oficial',
+  saldoFavorClienteOficial: 'saldo_favor_cliente_oficial',
+  saldoFavorEmpresa: 'saldo_favor_empresa',
+  tasaBMarzo: 'tasaB_marzo',
+  tasaBasuraDespuesConvenio: 'tasa_basura_despues_convenio',
+};
+
+type LegacyGuardedTable = 'CIUDADANO' | 'AP_ACOMETIDAS' | 'Datos_ingreso';
 
 const INTEGER_TYPES = new Set(['int', 'smallint', 'tinyint', 'bigint']);
 const NUMERIC_TYPES = new Set([
@@ -296,8 +383,60 @@ export class LegacyTableSchemaGuard {
     return sanitized as UpdateLegacyConnectionPatch;
   }
 
+  public async sanitizeIncomeDataForInsert(
+    incomeData: LegacyIncomeData,
+  ): Promise<LegacyIncomeData> {
+    const schema = await this.getTableSchema('Datos_ingreso');
+    const rawProps: Record<string, unknown> = { ...incomeData };
+
+    for (const [propKey, columnName] of Object.entries(
+      INCOME_DATA_PROP_TO_COLUMN,
+    )) {
+      if (propKey === 'recargo') continue;
+      const coerced = this.coerceValue(
+        'Datos_ingreso',
+        columnName,
+        rawProps[propKey],
+        schema,
+        'INSERT',
+      );
+      rawProps[propKey] = coerced.action === 'keep' ? coerced.value : null;
+    }
+
+    return LegacyIncomeData.reconstitute(
+      rawProps as unknown as LegacyIncomeDataProps,
+    );
+  }
+
+  public async sanitizeIncomeDataPatchForUpdate(
+    patch: UpdateLegacyIncomeDataPatch,
+  ): Promise<UpdateLegacyIncomeDataPatch> {
+    const schema = await this.getTableSchema('Datos_ingreso');
+    const sanitized: Record<string, unknown> = {};
+
+    for (const [propKey, value] of Object.entries(patch)) {
+      if (value === undefined || propKey === 'recargo') continue;
+      const columnName =
+        INCOME_DATA_PROP_TO_COLUMN[propKey as keyof LegacyIncomeDataProps];
+      if (!columnName) continue;
+
+      const coerced = this.coerceValue(
+        'Datos_ingreso',
+        columnName,
+        value,
+        schema,
+        'UPDATE',
+      );
+      if (coerced.action === 'keep') {
+        sanitized[propKey] = coerced.value;
+      }
+    }
+
+    return sanitized as UpdateLegacyIncomeDataPatch;
+  }
+
   private coerceValue(
-    tableName: 'CIUDADANO' | 'AP_ACOMETIDAS',
+    tableName: LegacyGuardedTable,
     columnName: string,
     value: unknown,
     schema: ReadonlyMap<string, ColumnSchemaMeta>,
@@ -390,7 +529,7 @@ export class LegacyTableSchemaGuard {
   }
 
   private applyFallbackCoercion(
-    tableName: 'CIUDADANO' | 'AP_ACOMETIDAS',
+    tableName: LegacyGuardedTable,
     columnName: string,
     value: unknown,
     operation: 'INSERT' | 'UPDATE',
@@ -426,7 +565,7 @@ export class LegacyTableSchemaGuard {
   }
 
   private async getTableSchema(
-    tableName: 'CIUDADANO' | 'AP_ACOMETIDAS',
+    tableName: LegacyGuardedTable,
   ): Promise<ReadonlyMap<string, ColumnSchemaMeta>> {
     const cached = this.schemaCache.get(tableName);
     if (cached) return cached;

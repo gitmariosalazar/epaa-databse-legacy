@@ -65,3 +65,36 @@ export class LegacyConnectionHasDependenciesException extends DomainException {
     );
   }
 }
+
+export class LegacyIncomeDataNotFoundException extends DomainException {
+  constructor(codIngreso: number) {
+    super(
+      `Income record with Cod_Ingreso '${codIngreso}' was not found in Datos_ingreso.`,
+      'LEGACY_INCOME_DATA_NOT_FOUND',
+      404,
+      false,
+    );
+  }
+}
+
+export class LegacyIncomeDataAlreadyExistsException extends DomainException {
+  constructor(codIngreso: number) {
+    super(
+      `Income record with Cod_Ingreso '${codIngreso}' already exists in Datos_ingreso.`,
+      'LEGACY_INCOME_DATA_ALREADY_EXISTS',
+      409,
+      false,
+    );
+  }
+}
+
+export class LegacyIncomeDataHasDependenciesException extends DomainException {
+  constructor(codIngreso: number) {
+    super(
+      `Cannot delete Datos_ingreso '${codIngreso}' because it is referenced by related legacy records.`,
+      'LEGACY_INCOME_DATA_HAS_DEPENDENCIES',
+      409,
+      false,
+    );
+  }
+}
