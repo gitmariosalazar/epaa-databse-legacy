@@ -1,4 +1,8 @@
 import { ValidationDomainException } from '../../../../shared/domain/exceptions/validation-domain.exception';
+import {
+  LegacyContactInput,
+  LegacyContactListNormalizer,
+} from '../value-objects/legacy-contact-list.normalizer';
 
 export interface LegacyCitizenProps {
   readonly cedula: string;
@@ -33,9 +37,9 @@ export type CreateLegacyCitizenProps = {
   readonly canton?: string | null;
   readonly ciudadDomicilio?: string | null;
   readonly direccionDomicilio?: string | null;
-  readonly telefono?: string | null;
-  readonly celular?: string | null;
-  readonly email?: string | null;
+  readonly telefono?: LegacyContactInput;
+  readonly celular?: LegacyContactInput;
+  readonly email?: LegacyContactInput;
   readonly fechaNacimiento?: string | null;
   readonly estadoCivil?: string | null;
   readonly pais?: string | null;
@@ -48,9 +52,21 @@ export type CreateLegacyCitizenProps = {
   readonly fallecido?: boolean;
   readonly numeroCargasFamiliares?: number | null;
   readonly profesion?: string | null;
-  readonly celular2?: string | null;
+  readonly celular2?: LegacyContactInput;
   readonly tipoIdentificacion?: string | null;
 };
+
+export type UpdateLegacyCitizenInput = Partial<
+  Omit<
+    LegacyCitizenProps,
+    'cedula' | 'telefono' | 'celular' | 'celular2' | 'email'
+  > & {
+    readonly telefono: LegacyContactInput;
+    readonly celular: LegacyContactInput;
+    readonly celular2: LegacyContactInput;
+    readonly email: LegacyContactInput;
+  }
+>;
 
 export type UpdateLegacyCitizenPatch = Partial<
   Omit<LegacyCitizenProps, 'cedula'>
@@ -164,9 +180,9 @@ export class LegacyCitizen {
       direccionDomicilio: LegacyCitizen.normalizeOptionalText(
         input.direccionDomicilio,
       ),
-      telefono: LegacyCitizen.normalizeOptionalText(input.telefono),
-      celular: LegacyCitizen.normalizeOptionalText(input.celular),
-      email: LegacyCitizen.normalizeOptionalText(input.email),
+      telefono: LegacyContactListNormalizer.normalize(input.telefono),
+      celular: LegacyContactListNormalizer.normalize(input.celular),
+      email: LegacyContactListNormalizer.normalize(input.email),
       fechaNacimiento: LegacyCitizen.normalizeOptionalIsoDate(
         input.fechaNacimiento,
         'fechaNacimiento',
@@ -184,7 +200,7 @@ export class LegacyCitizen {
       fallecido: Boolean(input.fallecido ?? false),
       numeroCargasFamiliares: cargas ?? 0,
       profesion: LegacyCitizen.normalizeOptionalText(input.profesion),
-      celular2: LegacyCitizen.normalizeOptionalText(input.celular2),
+      celular2: LegacyContactListNormalizer.normalize(input.celular2),
       tipoIdentificacion: LegacyCitizen.normalizeOptionalText(
         input.tipoIdentificacion,
       ),
@@ -196,7 +212,7 @@ export class LegacyCitizen {
   }
 
   public static validateUpdatePatch(
-    input: UpdateLegacyCitizenPatch,
+    input: UpdateLegacyCitizenInput,
   ): UpdateLegacyCitizenPatch {
     if (!input || typeof input !== 'object') {
       throw new ValidationDomainException(
@@ -226,13 +242,24 @@ export class LegacyCitizen {
       patch.nombres = nombres;
     }
 
-    const nullableTextFields: ReadonlyArray<keyof UpdateLegacyCitizenPatch> = [
+    const nullableTextFields: ReadonlyArray<
+      Exclude<
+        keyof UpdateLegacyCitizenPatch,
+        | 'apellidos'
+        | 'nombres'
+        | 'telefono'
+        | 'celular'
+        | 'celular2'
+        | 'email'
+        | 'fechaNacimiento'
+        | 'bloqueado'
+        | 'fallecido'
+        | 'numeroCargasFamiliares'
+      >
+    > = [
       'canton',
       'ciudadDomicilio',
       'direccionDomicilio',
-      'telefono',
-      'celular',
-      'email',
       'estadoCivil',
       'pais',
       'vecino',
@@ -241,7 +268,6 @@ export class LegacyCitizen {
       'sexo',
       'conyuge',
       'profesion',
-      'celular2',
       'tipoIdentificacion',
     ];
 
@@ -250,6 +276,16 @@ export class LegacyCitizen {
         patch[key] = LegacyCitizen.normalizeOptionalText(
           input[key] as string | null,
         );
+      }
+    }
+
+    const contactFields: ReadonlyArray<
+      'telefono' | 'celular' | 'celular2' | 'email'
+    > = ['telefono', 'celular', 'celular2', 'email'];
+
+    for (const key of contactFields) {
+      if (input[key] !== undefined) {
+        patch[key] = LegacyContactListNormalizer.normalize(input[key]);
       }
     }
 

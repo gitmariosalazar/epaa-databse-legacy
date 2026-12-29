@@ -1,6 +1,6 @@
 import type {
   CreateLegacyCitizenProps,
-  UpdateLegacyCitizenPatch,
+  UpdateLegacyCitizenInput,
 } from '../../../domain/entities/legacy-citizen.entity';
 import type { LegacyCitizenFilterInput } from '../../../domain/value-objects/pagination-filter.vo';
 
@@ -14,5 +14,5 @@ export type CreateLegacyCitizenRequest = CreateLegacyCitizenProps;
 
 export interface UpdateLegacyCitizenRequest {
   readonly cedula: string;
-  readonly data: UpdateLegacyCitizenPatch;
+  readonly data: UpdateLegacyCitizenInput;
 }

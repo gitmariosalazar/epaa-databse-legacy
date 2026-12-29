@@ -27,7 +27,7 @@ import { FindAllLegacyCitizensUseCase } from '../../application/usecases/citizen
 import { FindLegacyCitizenByIdUseCase } from '../../application/usecases/citizens/find-legacy-citizen-by-id.use-case';
 import { UpdateLegacyCitizenUseCase } from '../../application/usecases/citizens/update-legacy-citizen.use-case';
 import { UpsertLegacyCitizenUseCase } from '../../application/usecases/citizens/upsert-legacy-citizen.use-case';
-import type { UpdateLegacyCitizenPatch } from '../../domain/entities/legacy-citizen.entity';
+import type { UpdateLegacyCitizenInput } from '../../domain/entities/legacy-citizen.entity';
 
 export const LEGACY_CITIZEN_PATTERNS = {
   FIND_ALL: 'epaa-legacy.citizens.find-all',
@@ -133,7 +133,7 @@ export class LegacyCitizenController {
   @Put(':cedula')
   public updateHttp(
     @Param('cedula') cedula: string,
-    @Body() data: UpdateLegacyCitizenPatch,
+    @Body() data: UpdateLegacyCitizenInput,
   ): Promise<LegacyCitizenResponse> {
     return this.executeWithAuditLog('HTTP', 'UPDATE', { cedula, data }, () =>
       this.updateUseCase.execute({ cedula, data }),

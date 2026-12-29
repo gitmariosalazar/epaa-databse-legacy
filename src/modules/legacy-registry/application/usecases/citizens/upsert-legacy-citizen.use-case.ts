@@ -5,7 +5,7 @@ import {
 } from '../../../domain/contracts/legacy-citizen.repository.interface';
 import {
   LegacyCitizen,
-  UpdateLegacyCitizenPatch,
+  UpdateLegacyCitizenInput,
 } from '../../../domain/entities/legacy-citizen.entity';
 import type { CreateLegacyCitizenRequest } from '../../dtos/request/legacy-citizen.request';
 import type { LegacyCitizenResponse } from '../../dtos/response/legacy-citizen.response';
@@ -81,11 +81,11 @@ export class UpsertLegacyCitizenUseCase {
 
   private extractPartialUpdate(
     request: CreateLegacyCitizenRequest,
-  ): UpdateLegacyCitizenPatch {
+  ): UpdateLegacyCitizenInput {
     const patch: Record<string, unknown> = {};
-    const copyIfDefined = <K extends keyof UpdateLegacyCitizenPatch>(
+    const copyIfDefined = <K extends keyof UpdateLegacyCitizenInput>(
       key: K,
-      value: UpdateLegacyCitizenPatch[K] | undefined,
+      value: UpdateLegacyCitizenInput[K] | undefined,
     ) => {
       if (value !== undefined) {
         patch[key] = value;
