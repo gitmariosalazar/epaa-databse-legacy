@@ -5,6 +5,7 @@ import { TrashRateReportSQLServer2022Module } from '../../modules/trash/infrastr
 import { AccountingModuleUsingSQLServer2022 } from '../../modules/accounting/infrastructure/modules/sqlserver/accounting.sqlserver2022.module';
 import { MigrationSQLServer2022Module } from '../../modules/migration/infrastructure/modules/migration.sqlserver2022.module';
 import { TankAnalyticsSQLServer2022Module } from '../../modules/tank-analytics/infrastructure/modules/tank-analytics-sqlserver2022.module';
+import { LegacyRegistrySQLServer2022Module } from '../../modules/legacy-registry/infrastructure/modules/legacy-registry-sqlserver2022.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { TankAnalyticsSQLServer2022Module } from '../../modules/tank-analytics/i
     TrashRateReportSQLServer2022Module,
     AccountingModuleUsingSQLServer2022,
     MigrationSQLServer2022Module,
+    LegacyRegistrySQLServer2022Module,
   ],
 })
 export class AppLegacyModulesUsingSQLServer2022 {}

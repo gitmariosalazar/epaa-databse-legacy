@@ -1,0 +1,38 @@
+export interface LegacyConnectionSqlRow {
+  readonly CedulaCiudadano: string;
+  readonly Sector: number | string;
+  readonly Cuenta: number | string;
+  readonly NumeroDeMedidor: string | null;
+  readonly Direccion: string | null;
+  readonly Tarifa: string | null;
+  readonly Comentario: string | null;
+  readonly Secuencia: number | string | null;
+  readonly NumeroDeContrato: string | null;
+  readonly Alcantarillado: boolean | number | string | null;
+  readonly Estado: number | string | null;
+  readonly COD_CATASTRAL_PREDIO: string | null;
+  readonly TerceraEdad: boolean | number | string | null;
+  readonly Fecha_Creacion: Date | string | null;
+  readonly CedulaArrendatario: string | null;
+  readonly CodBarras: string | null;
+  readonly Latitud: number | string | null;
+  readonly Longitud: number | string | null;
+  readonly NumPersonas: number | string | null;
+  readonly Zona: number | string | null;
+  readonly UsuarioCreacion: string | null;
+  readonly Discapacidad: boolean | number | string | null;
+  readonly estado2: number | string | null;
+  readonly comentario3: string | null;
+  readonly fallecido: boolean | number | string | null;
+  readonly fecha_fallecido: Date | string | null;
+  readonly porc_tercera_edad: number | string | null;
+  readonly porc_discapacidad: number | string | null;
+  readonly tipo_identificacion: number | string | null;
+  readonly observacion_oficina: string | null;
+  readonly celular: string | null;
+  readonly operadora: string | null;
+  readonly detalle_acometida: string | null;
+  readonly clave_catastral: string | null;
+  readonly usuario_actualizacion: string | null;
+  readonly codigo_predio_actual: string | null;
+}

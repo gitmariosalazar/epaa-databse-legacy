@@ -5,6 +5,7 @@ import { TrashRateReportSQLServer2000Module } from '../../modules/trash/infrastr
 import { AccountingModuleUsingSQLServer2000 } from '../../modules/accounting/infrastructure/modules/sqlserver/accounting.sqlserver2000.module';
 import { MigrationSQLServer2000Module } from '../../modules/migration/infrastructure/modules/migration.sqlserver2000.module';
 import { TankAnalyticsSQLServer2000Module } from '../../modules/tank-analytics/infrastructure/modules/tank-analytics-sqlserver2000.module';
+import { LegacyRegistrySQLServer2000Module } from '../../modules/legacy-registry/infrastructure/modules/legacy-registry-sqlserver2000.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { TankAnalyticsSQLServer2000Module } from '../../modules/tank-analytics/i
     TrashRateReportSQLServer2000Module,
     AccountingModuleUsingSQLServer2000,
     MigrationSQLServer2000Module,
+    LegacyRegistrySQLServer2000Module,
   ],
 })
 export class AppLegacyModulesUsingSQLServer2000 {}
