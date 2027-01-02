@@ -6,6 +6,7 @@ import { AccountingModuleUsingSQLServer2000 } from '../../modules/accounting/inf
 import { MigrationSQLServer2000Module } from '../../modules/migration/infrastructure/modules/migration.sqlserver2000.module';
 import { TankAnalyticsSQLServer2000Module } from '../../modules/tank-analytics/infrastructure/modules/tank-analytics-sqlserver2000.module';
 import { LegacyRegistrySQLServer2000Module } from '../../modules/legacy-registry/infrastructure/modules/legacy-registry-sqlserver2000.module';
+import { CondonedDebtSQLServer2000Module } from '../../modules/condoned-debt/infrastructure/modules/condoned-debt-sqlserver2000.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { LegacyRegistrySQLServer2000Module } from '../../modules/legacy-registry
     AccountingModuleUsingSQLServer2000,
     MigrationSQLServer2000Module,
     LegacyRegistrySQLServer2000Module,
+    CondonedDebtSQLServer2000Module,
   ],
 })
 export class AppLegacyModulesUsingSQLServer2000 {}
